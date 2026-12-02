@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hushstone — 조용히 쌓는 마음의 돌탑</title>
+<meta name="description" content="이름 없이 돌 하나를 얹고 세 단어를 남기는 곳. 네 언덕의 마음이 모여 하나의 돌탑이 됩니다. 가입 없이, 3초면 충분합니다.">
+<meta name="theme-color" content="#080d11">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Hushstone — 조용히 쌓는 마음의 돌탑">
+<meta property="og:description" content="돌 하나를 얹으면, 마음 하나가 머뭅니다. 이름 없이 세 단어를 남겨 보세요.">
+<meta property="og:image" content="assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<div class="world" aria-hidden="true">
+  <div class="world__img world__img--a" id="worldA"></div>
+  <div class="world__img world__img--b" id="worldB"></div>
+  <div class="world__grade" id="worldGrade"></div>
+  <div class="world__sky" aria-hidden="true">
+    <i class="world__galaxy"></i>
+    <i class="world__stars"></i>
+    <i class="world__stars world__stars--b"></i>
+    <i class="world__clouds"></i>
+    <i class="world__clouds world__clouds--b"></i>
+    <i class="world__alt"></i>
+  </div>
+  <canvas class="world__weather" id="weather"></canvas>
+  <div class="world__fog"></div>
+  <div class="world__vignette"></div>
+</div>
+
+<header class="topbar">
+  <a class="brand" href="#/">
+    <svg class="brand__mark" viewBox="0 0 28 28" aria-hidden="true">
+      <ellipse cx="14" cy="21.4" rx="7.6" ry="3.1" fill="#8d8478"/>
+      <ellipse cx="14.6" cy="16.4" rx="5.9" ry="2.5" fill="#c9bda8"/>
+      <ellipse cx="12.9" cy="12.2" rx="4.5" ry="1.9" fill="#e2d8c6"/>
+      <ellipse cx="14.4" cy="8.9" rx="3.1" ry="1.4" fill="#efe6d4"/>
+    </svg>
+    <span class="brand__name">HUSHSTONE</span>
+    <span class="brand__sub">돌탑</span>
+  </a>
+
+  <div class="topbar__count">
+    <span class="live-dot"></span>
+    <b id="totalStones">0</b>
+    <span class="topbar__count-en">STONES PLACED</span>
+    <em id="liveNote">지금 누군가 돌을 얹고 있어요</em>
+  </div>
+
+  <nav class="topbar__nav" aria-label="주요 화면">
+    <a href="#/hills" data-nav="hills">언덕</a>
+    <a href="#/me" data-nav="me">나의 공간</a>
+    <a href="#/history" data-nav="history">기록</a>
+    <button class="btn-primary btn-primary--sm" data-place>돌 하나 얹기</button>
+  </nav>
+
+  <button class="icon-btn" id="soundBtn" aria-label="소리 켜기" aria-pressed="false" title="소리">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.6L12 18V6L7.6 9.5H4z"/><path class="wave" d="M15.5 8.6a4.6 4.6 0 0 1 0 6.8M18 6.2a8 8 0 0 1 0 11.6"/></svg>
+  </button>
+</header>
+
+<div class="skyrow" role="group" aria-label="하늘 전환">
+  <span class="skyrow__label">SKY</span>
+  <button class="chip is-on" data-sky="auto">자동</button>
+  <button class="chip" data-sky="day">낮</button>
+  <button class="chip" data-sky="sunset">노을</button>
+  <button class="chip" data-sky="rain">비</button>
+  <button class="chip" data-sky="snow">눈</button>
+  <button class="chip" data-sky="dawn">새벽</button>
+</div>
+
+<main id="main">
+
+  <!-- ========== 01 PLAZA ========== -->
+  <section class="screen screen--plaza" id="screen-plaza" data-screen="plaza">
+    <div class="hero">
+      <div class="hero__head">
+        <p class="eyebrow">A QUIET PLACE ON THE NIGHT HILL</p>
+        <h1 class="hero__title">Hushstone</h1>
+        <p class="hero__kr">허시스톤 <span>·</span> 네 언덕의 마음이 모이는 돌탑</p>
+        <p class="hero__sub">돌 하나를 얹으면, 마음 하나가 머뭅니다.</p>
+      </div>
+
+      <div class="stage" id="stage">
+        <div class="stage__glow" aria-hidden="true"></div>
+        <div class="stage__ground" aria-hidden="true"></div>
+        <div class="cairn" id="cairn" role="img" aria-label="네 언덕의 돌이 쌓인 공동 돌탑"></div>
+        <div class="alti" id="alti" title="드래그하거나 스크롤해 탑을 오르내릴 수 있어요">
+          <span class="alti__k">ALT</span>
+          <span class="alti__rail"><i id="altiFill"></i><b id="altiKnob"></b></span>
+          <span class="alti__v" id="altiVal">3F</span>
+        </div>
+        <p class="stage__under" id="stageUnder">탑 위의 돌을 눌러 마음을 읽어 보세요</p>
+      </div>
+
+      <div class="hero__cta">
+        <button class="btn-primary btn-primary--lg" data-place>
+          돌 하나 얹기 <small>PLACE A STONE</small>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+        </button>
+        <p class="hero__hint">세 단어를 남기면 3초 만에 탑 위에 놓입니다 · 하루에 한 개</p>
+      </div>
+
+      <aside class="found" id="found" aria-live="polite">
+        <div class="found__top">
+          <span class="found__tag"><i></i>오늘 우연히 마주친 마음</span>
+          <span class="found__en">FOUND TODAY</span>
+        </div>
+        <p class="found__words" id="foundWords">아직 여기 있어.</p>
+        <p class="found__meta" id="foundMeta">별의 언덕 · 백옥석 · No. 2,477</p>
+        <div class="found__actions">
+          <button class="btn-ghost btn-ghost--gold" id="foundMark">징표 남기기</button>
+          <button class="btn-text" id="foundNext">다른 마음 보기 <span>→</span></button>
+        </div>
+        <p class="found__note">오늘 이 자리에 놓인 돌 하나를 골라 보여 줍니다. 하루에 한 번, 다른 마음이 도착해요.</p>
+      </aside>
+
+      <div class="note note--left" id="noteLeft"></div>
+      <div class="note note--right" id="noteRight"></div>
+    </div>
+
+    <div class="cairn-line">
+      <span class="cairn-line__key"><i style="--c:#e8eede"></i>백옥석 <em>별</em></span>
+      <span class="cairn-line__key"><i style="--c:#d9a961"></i>금사암 <em>소원</em></span>
+      <span class="cairn-line__key"><i style="--c:#939aa6"></i>현무암 <em>비움</em></span>
+      <span class="cairn-line__key"><i style="--c:#c07a58"></i>홍옥 <em>사랑</em></span>
+      <span class="cairn-line__sentence">네 언덕의 마음이 모여 하나의 탑을 이룹니다</span>
+    </div>
+
+    <section class="hills-strip">
+      <div class="sec-head">
+        <h2>FOUR HILLS <span>네 개의 언덕</span></h2>
+        <p>마음이 가는 언덕을 골라 보세요</p>
+      </div>
+      <div class="hills" id="hillCards"></div>
+    </section>
+
+    <section class="stream" aria-label="세계의 세 단어">
+      <span class="stream__label"><i></i>지금, 세계 어딘가에서</span>
+      <div class="stream__track" id="streamTrack"></div>
+    </section>
+
+    <section class="about">
+      <div class="about__text">
+        <h2>여기는 무엇을 하는 곳인가요</h2>
+        <p>Hushstone은 이름 없이 마음을 놓아두는 곳입니다. 가입도, 프로필도, 팔로우도 없습니다. 할 일은 하나뿐입니다. 돌을 고르고, 세 단어를 남기고, 탑 위에 얹는 것.</p>
+        <p>별·소원·비움·사랑, 네 언덕은 서로 다른 하늘과 돌을 가지고 있지만 거기서 놓은 돌은 모두 광장의 하나의 탑에 쌓입니다. 누가 어디서 놓았는지는 남지 않고, 마음과 돌만 남습니다.</p>
+        <p>문구는 비속어·전화번호·이메일을 실시간으로 걸러 냅니다. 남에게 보이기 싫은 마음은 <b>나만 간직하기</b>로 두면 탑에는 그대로 남고 문구만 나만 봅니다.</p>
+      </div>
+      <div class="about__side">
+        <div class="about__row"><span>01</span><p>돌을 고르고 세 단어를 남깁니다</p></div>
+        <div class="about__row"><span>02</span><p>탑 위에 얹으면 3초의 장면이 지나갑니다</p></div>
+        <div class="about__row"><span>03</span><p>남의 돌에는 들꽃·동전·물을 두고 갈 수 있습니다</p></div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span>HUSHSTONE</span>
+      <span>가입 없이 · 하루 한 개 · 기록은 이 기기에 남습니다</span>
+      <a href="#/me">내 기록 백업</a>
+    </footer>
+  </section>
+
+  <!-- ========== 02 HILLS ========== -->
+  <section class="screen screen--hills" id="screen-hills" data-screen="hills" hidden>
+    <header class="page-head">
+      <p class="eyebrow">FOUR HILLS · 네 개의 언덕</p>
+      <h1>풍경은 넷, 탑은 하나</h1>
+      <p class="page-head__sub">언덕마다 하늘과 돌이 다릅니다. 어디서 놓든 돌은 광장의 같은 탑으로 모입니다.</p>
+    </header>
+    <div class="hill-grid" id="hillGrid"></div>
+    <p class="hill-foot">여기서 놓은 돌은 모두 광장의 하나의 탑으로 모입니다.</p>
+  </section>
+
+  <!-- ========== 03 PLACE ========== -->
+  <section class="screen screen--place" id="screen-place" data-screen="place" hidden>
+    <div class="place">
+      <div class="place__stage">
+        <button class="place__back" id="placeBack" aria-label="광장으로">←<span>광장으로</span></button>
+        <div class="place__chip" id="placeHillChip"><i></i><b>별의 언덕</b><span></span></div>
+        <div class="place__scene">
+          <div class="cairn cairn--preview" id="previewCairn" aria-hidden="true"></div>
+          <p class="place__alt" id="placeAlt">고도 <b>3F</b></p>
+          <div class="dropzone" id="dropzone">
+            <img id="floatStone" alt="" width="120" height="120">
+            <span>여기에 놓입니다</span>
+          </div>
+        </div>
+        <div class="balance" id="balanceCard">
+          <div class="balance__top"><span>무게중심</span><b id="balanceVal">—</b></div>
+          <div class="balance__track"><div class="balance__pin" id="balancePin"></div><i class="balance__mid"></i></div>
+          <div class="balance__bottom"><span>왼쪽</span><span id="balanceMsg">균형을 잡아 보세요</span><span>오른쪽</span></div>
+          <button class="btn-ghost btn-ghost--tiny" id="balanceBtn">균형 잡기</button>
+        </div>
+      </div>
+
+      <aside class="place__panel">
+        <div class="p-block">
+          <div class="p-head"><span>01</span><h2>돌 질감</h2><em>8 STONES</em></div>
+          <div class="stone-grid" id="stoneGrid"></div>
+        </div>
+
+        <div class="p-block">
+          <div class="p-head">
+            <span>02</span><h2>새길 마음</h2>
+            <div class="mode" role="tablist">
+              <button class="mode__btn is-on" data-mode="three" role="tab" aria-selected="true">세 단어</button>
+              <button class="mode__btn" data-mode="line" role="tab" aria-selected="false">한 줄 · 40자</button>
+            </div>
+          </div>
+          <div class="words words--three" id="wordsThree">
+            <label><input id="w1" maxlength="6" placeholder="첫 단어" autocomplete="off"><span>FIRST</span></label>
+            <label><input id="w2" maxlength="6" placeholder="둘째" autocomplete="off"><span>SECOND</span></label>
+            <label><input id="w3" maxlength="6" placeholder="셋째" autocomplete="off"><span>THIRD</span></label>
+          </div>
+          <div class="words words--line" id="wordsLine" hidden>
+            <label><input id="wLine" maxlength="40" placeholder="한 줄로 남겨도 좋아요. 40자까지." autocomplete="off"><span class="count"><b id="lineCount">0</b>/40</span></label>
+          </div>
+          <p class="field-msg" id="fieldMsg" role="status"></p>
+          <p class="p-note">비속어·전화번호·이메일은 입력하는 즉시 확인합니다.</p>
+        </div>
+
+        <div class="p-block">
+          <div class="p-head"><span>03</span><h2>놓을 자리</h2><em>AUTO BALANCE</em></div>
+          <p class="p-note">균형을 잡으면 탑의 중심에 가깝게 놓입니다. 흔들려도 돌은 놓입니다.</p>
+        </div>
+
+        <div class="p-block">
+          <div class="p-head"><span>04</span><h2>기록 공개</h2></div>
+          <div class="pub" id="pubToggle">
+            <button class="pub__btn is-on" data-pub="1">전체 공개</button>
+            <button class="pub__btn" data-pub="0"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10"/></svg>나만 간직하기</button>
+          </div>
+          <p class="p-note" id="pubNote">세계의 세 단어 스트림과 돌 상세에 그대로 보입니다.</p>
+        </div>
+
+        <div class="place__submit">
+          <button class="btn-primary btn-primary--lg" id="btnPlace" disabled>
+            탑에 얹기 <small>PLACE</small>
+          </button>
+          <p class="place__rule">놓은 돌은 지워지지 않습니다 · 공개 범위는 나중에 바꿀 수 있어요</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ========== 05 MY SPACE ========== -->
+  <section class="screen screen--me" id="screen-me" data-screen="me" hidden>
+    <header class="page-head page-head--row">
+      <div>
+        <p class="eyebrow">MY SPACE · 05</p>
+        <h1>내가 놓은 돌과, 머문 마음들</h1>
+      </div>
+      <p class="page-head__meta" id="meMeta">지금 함께 쌓는 중 <b>0</b></p>
+    </header>
+
+    <section class="sec-block">
+      <div class="sec-label"><span>01</span>요약 <em>SUMMARY</em></div>
+      <div class="stats">
+        <div class="stat"><p class="stat__k">연속 기록</p><p class="stat__v"><b id="statStreak">0</b><small>일</small></p><p class="stat__s" id="statStreakSub">오늘 놓으면 시작됩니다</p></div>
+        <div class="stat"><p class="stat__k">내가 쌓은 돌</p><p class="stat__v"><b id="statMine">0</b><small>개</small></p><p class="stat__s" id="statMineSub">공개 0 · 비공개 0</p></div>
+        <div class="stat"><p class="stat__k">받은 징표</p><p class="stat__v"><b id="statMarks">0</b><small>개</small></p><p class="stat__s" id="statMarksSub">아직 다녀간 사람이 없어요</p></div>
+      </div>
+    </section>
+
+    <section class="sec-block">
+      <div class="sec-label"><span>02</span>기록 보관 <em>RECOVERY</em></div>
+      <div class="backup">
+        <div class="backup__code">
+          <p class="backup__k">복구 코드 · 16자리</p>
+          <p class="backup__v" id="recCode">····-····-····-····</p>
+          <button class="btn-ghost btn-ghost--tiny" id="copyCode">복사</button>
+        </div>
+        <div class="backup__acts">
+          <p>로그인 없이 쓰는 공간이라 이 코드가 유일한 열쇠입니다. 화면을 캡처해 두거나 내보내 두세요.</p>
+          <div class="backup__btns">
+            <button class="btn-ghost btn-ghost--tiny" id="exportBtn">내보내기</button>
+            <button class="btn-ghost btn-ghost--tiny" id="importBtn">불러오기</button>
+            <input type="file" id="importFile" accept="application/json,.json" hidden>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec-block">
+      <div class="sec-label"><span>03</span>나의 흔적 <em>MY TRACES</em></div>
+      <div class="me-grid">
+        <div class="panel me-list">
+          <div class="me-list__head">
+            <h2>내가 쌓은 돌 <b id="listCount">0</b></h2>
+            <div class="seg" id="pubFilter">
+              <button class="is-on" data-filter="all">전체</button>
+              <button data-filter="1">공개</button>
+              <button data-filter="0">비공개</button>
+            </div>
+          </div>
+          <div class="datebar" id="datebar"></div>
+          <div class="me-rows" id="meRows"></div>
+        </div>
+        <aside class="me-side">
+          <div class="panel mini">
+            <div class="mini__head"><h3>나만의 작은 돌탑</h3><span id="miniCount">0</span></div>
+            <div class="mini__stage"><div class="cairn cairn--mini" id="miniCairn" aria-hidden="true"></div></div>
+          </div>
+          <div class="panel collect">
+            <div class="mini__head"><h3>주운 돌 컬렉션</h3><span id="collectCount">0/8</span></div>
+            <div class="collect__grid" id="collectGrid"></div>
+          </div>
+        </aside>
+      </div>
+      <p class="me-foot">비공개 돌도 탑에는 그대로 남습니다. 문구만 나만 보고, 다른 사람에게는 ‘비공개된 마음’으로 보여요.</p>
+    </section>
+  </section>
+
+  <!-- ========== 06 HISTORY ========== -->
+  <section class="screen screen--history" id="screen-history" data-screen="history" hidden>
+    <header class="page-head page-head--row">
+      <div>
+        <p class="eyebrow">ONE CAIRN · MAKING HISTORY</p>
+        <h1>하나의 탑, <b id="floorTotalWord">세</b> 개의 층</h1>
+        <p class="page-head__sub">1,000개마다 새 층이 열립니다. 지금 <b id="floorNow">3</b>층을 쌓는 중입니다.</p>
+      </div>
+      <p class="page-head__meta">STONES KEPT <b id="histTotal">0</b></p>
+    </header>
+
+    <div class="unified">
+      <span class="unified__dots"><i style="--c:#e8eede"></i><i style="--c:#d9a961"></i><i style="--c:#939aa6"></i><i style="--c:#c07a58"></i></span>
+      <span>네 언덕의 마음이 모여 하나의 탑</span>
+      <em>ONE CAIRN · <b id="unifiedFloor">3F</b></em>
+    </div>
+
+    <div class="hist-grid">
+      <div class="panel growth">
+        <div class="panel__head"><h2>성장의 기록</h2><span>누적된 돌</span></div>
+        <div class="growth__chart" id="growthChart"></div>
+        <div class="milestones" id="milestones"></div>
+      </div>
+      <div class="panel strata">
+        <div class="panel__head"><h2>층별 단면</h2><span>FLOOR CORE</span></div>
+        <div class="alti alti--hist" id="altiHist" title="드래그해 고도를 옮겨 보세요">
+          <span class="alti__k">ALT</span>
+          <span class="alti__rail"><i id="altiFillH"></i><b id="altiKnobH"></b></span>
+          <span class="alti__v" id="altiValH">3F</span>
+        </div>
+        <div class="strata__body" id="strataBody"></div>
+      </div>
+    </div>
+
+    <section class="panel archive">
+      <div class="archive__head">
+        <div class="panel__head"><h2>과거의 돌 감상</h2><span>ARCHIVE</span></div>
+        <div class="seg" id="arcMode"><button class="is-on" data-mode="floor">층별</button><button data-mode="date">날짜별</button></div>
+      </div>
+      <p class="archive__note" id="arcNote">지금 화면은 최신 돌만 그립니다. 아래에서 층을 옮겨 지나간 돌을 꺼내 보세요.</p>
+      <div class="slider" id="floorSlider">
+        <div class="slider__top"><span id="sliderFloor">3층</span><span id="sliderRange">2,001 – 2,480</span></div>
+        <input type="range" id="floorRange" min="1" max="3" value="3" step="1" aria-label="층 선택">
+        <div class="slider__ticks" id="sliderTicks"></div>
+      </div>
+      <div class="arc-grid" id="arcGrid"></div>
+    </section>
+  </section>
+</main>
+
+<!-- ========== 04 STONE SHEET ========== -->
+<div class="sheet-wrap" id="sheetWrap" hidden>
+  <div class="sheet__scrim" id="sheetScrim"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetWords">
+    <div class="sheet__grab" aria-hidden="true"></div>
+    <div class="sheet__bar">
+      <span class="sheet__crumb" id="sheetCrumb">별의 언덕 · JADE · No. 2,477</span>
+      <div class="sheet__tools">
+        <button class="btn-text btn-text--flag" id="reportBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4m0 0h10.5l-1.6 3.6L16.5 11H6"/></svg>신고</button>
+        <button class="icon-btn icon-btn--sheet" id="sheetClose" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+    <div class="sheet__body">
+      <div class="sheet__left">
+        <div class="sheet__stone" id="sheetStone">
+          <img id="sheetImg" alt="">
+          <div class="engrave" id="sheetEngrave" aria-hidden="true"></div>
+          <div class="fx" id="fxLayer" aria-hidden="true"></div>
+        </div>
+        <p class="sheet__who" id="sheetWho">누군가의 마음</p>
+        <p class="sheet__placed" id="sheetPlaced">PLACED 2026.12.03 · 06:12</p>
+      </div>
+      <div class="sheet__right">
+        <p class="eyebrow" id="sheetHillEn">JADE · REMEMBRANCE</p>
+        <h2 class="sheet__words" id="sheetWords">조용히, 오래, 함께</h2>
+        <p class="sheet__trans" id="sheetTrans">quietly, for a long while, together</p>
+        <dl class="sheet__meta">
+          <div><dt>언덕</dt><dd id="metaHill">별의 언덕</dd></div>
+          <div><dt>재질</dt><dd id="metaStone">백옥석</dd></div>
+          <div><dt>놓인 때</dt><dd id="metaWhen">2026.12.03 06:12</dd></div>
+          <div><dt>번호</dt><dd id="metaNo">No. 2,477</dd></div>
+        </dl>
+        <div class="counts" id="countBox">
+          <div><span class="cnt__ico">✿</span><b id="cntFlower">0</b><em>들꽃</em></div>
+          <div><span class="cnt__ico">◉</span><b id="cntCoin">0</b><em>동전</em></div>
+          <div><span class="cnt__ico">◌</span><b id="cntWater">0</b><em>물방울</em></div>
+        </div>
+        <div class="offers">
+          <button class="offer" data-offer="flower"><span class="offer__ico">✿</span>들꽃 꽂기</button>
+          <button class="offer" data-offer="coin"><span class="offer__ico">◉</span>동전 얹기</button>
+          <button class="offer" data-offer="water"><span class="offer__ico">◌</span>물 뿌리기</button>
+        </div>
+        <div class="sheet__mine" id="mineBox" hidden>
+          <div>
+            <p>내가 놓은 돌</p>
+            <button class="btn-text" id="togglePub">공개 범위 바꾸기</button>
+          </div>
+          <span class="badge" id="mineBadge">전체 공개</span>
+        </div>
+        <p class="sheet__warn">징표는 돌 하나에 하루 한 번씩 남길 수 있어요.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 08 CEREMONY ========== -->
+<div class="ceremony" id="ceremony" hidden aria-hidden="true">
+  <div class="ceremony__dim"></div>
+  <div class="ceremony__spot"></div>
+  <div class="ceremony__beam"></div>
+  <div class="ceremony__stage">
+    <div class="halo" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="cairn cairn--ceremony" id="ceremonyCairn"></div>
+    <img class="fallstone" id="fallStone" alt="">
+  </div>
+  <p class="ceremony__side" id="cerSide">별의 언덕의<br>마음 하나가</p>
+  <div class="ceremony__text">
+    <div class="ceremony__words">
+      <p class="ceremony__eyebrow">A STONE IS PLACED</p>
+      <p id="cerWords">조용히<br>오래<br>함께</p>
+      <p class="ceremony__meta" id="cerMeta">No. 2,481 · 백옥석 · 08:12</p>
+    </div>
+  </div>
+  <div class="ceremony__foot">
+    <div class="ceremony__bar"><i id="cerBar"></i></div>
+    <div class="ceremony__btns">
+      <button class="btn-ghost" id="cerClose">광장으로</button>
+      <button class="btn-text" id="cerMine">나의 공간에서 보기 →</button>
+    </div>
+  </div>
+  <p class="sr-only" aria-live="polite" id="cerLive"></p>
+</div>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+<input type="file" id="hiddenFile" hidden>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
