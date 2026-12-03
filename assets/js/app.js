@@ -100,7 +100,7 @@
   const BG_POS = {
     mountain: '50% 50%',
     wish: '50% 40%',
-    coastal: '38% 54%',
+    coastal: '46% 68%',
     forest: '50% 56%'
   };
   /* each hill keeps its own colour temperature, on top of the sky grade */
@@ -396,7 +396,7 @@
       btn.className = 'stone' + (st.mine ? ' is-mine' : '') + (lastPlaced && st.id === lastPlaced.id ? ' is-new' : '');
       btn.dataset.id = st.id;
       btn.style.cssText = '--w:' + L.w.toFixed(1) + 'px;--x:' + x.toFixed(1) + 'px;--r:' + rot.toFixed(1) + 'deg;--sy:' + L.sy.toFixed(3) + ';bottom:' + L.y.toFixed(1) + 'px;z-index:' + (i + 2);
-      btn.setAttribute('aria-label', hillOf(st).name + ' ' + STONE_MAP[st.stone].name + ' · ' + st.words.join(', '));
+      btn.setAttribute('aria-label', hillOf(st).name + ' ' + STONE_MAP[st.stone].name + ' · ' + st.words.join(' · '));
       btn.innerHTML = '<img class="stone__side" src="' + stoneImg(st) + '" alt=""><img class="stone__top" src="' + stoneImg(st) + '" alt="">';
       el.appendChild(btn);
     });
@@ -516,7 +516,7 @@
     founded.i = Math.min(founded.i, Math.max(0, pool.length - 1));
     const st = pool[founded.i];
     if (!st) return;
-    $('#foundWords').textContent = st.pub === false ? '비공개된 마음' : st.words.join(', ');
+    $('#foundWords').textContent = st.pub === false ? '비공개된 마음' : st.words.join(' · ');
     $('#foundMeta').textContent = hillOf(st).name + ' · ' + STONE_MAP[st.stone].name + ' · No. ' + nf(st.n);
     $('#found').onclick = null;
   }
@@ -633,7 +633,7 @@
       const tr = lastStone.getBoundingClientRect(), sr = scene.getBoundingClientRect();
       const dz = $('#dropzone');
       if (tr.height && sr.height) {
-        dz.style.bottom = Math.max(60, sr.bottom - tr.top + 16) + 'px';
+        dz.style.bottom = Math.max(54, sr.bottom - tr.top + 10) + 'px';
         dz.style.top = 'auto';
       }
     }
@@ -923,7 +923,7 @@
     $('#sheetImg').alt = sm.name;
     const m = marksOf(st);
     $('#sheetCrumb').textContent = h.name + ' · ' + sm.en + ' · No. ' + nf(st.n);
-    $('#sheetWords').textContent = hiddenWords ? '비공개된 마음' : st.words.join(', ');
+    $('#sheetWords').textContent = hiddenWords ? '비공개된 마음' : st.words.join(' · ');
     $('#sheetHillEn').textContent = sm.en + ' · ' + h.en;
     $('#sheetTrans').textContent = h.motto;
     $('#metaHill').textContent = h.name;
@@ -1016,7 +1016,7 @@
     save();
     $('#mineBadge').textContent = current.pub === false ? '나만 간직하기' : '전체 공개';
     $('#mineBadge').className = 'badge' + (current.pub === false ? ' badge--private' : '');
-    if ($('#sheetCrumb')) $('#sheetWords').textContent = current.words.join(', ');
+    if ($('#sheetCrumb')) $('#sheetWords').textContent = current.words.join(' · ');
     toast(current.pub === false ? '이제 나만 봅니다' : '이제 모두가 봅니다');
     renderMe();
   };
@@ -1218,27 +1218,27 @@
       cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
     }
     if (!pts.length || pts[pts.length - 1].v < stones.length) pts.push({ t: end.getTime(), v: stones.length });
-    const W = 100, H = 100;
+    const X0 = 8, X1 = 106, H = 100;
     const maxV = Math.max(1000, stones.length);
-    const x = t => (t - pts[0].t) / Math.max(1, (pts[pts.length - 1].t - pts[0].t)) * W;
+    const x = t => X0 + (t - pts[0].t) / Math.max(1, (pts[pts.length - 1].t - pts[0].t)) * (X1 - X0);
     const y = v => H - (v / maxV) * H;
-    let d = 'M0,' + H + ' L' + pts.map(p => x(p.t).toFixed(2) + ',' + y(p.v).toFixed(2)).join(' L');
-    d += ' L' + W + ',' + H + ' Z';
-    let lines = '';
+    let d = 'M' + X0 + ',' + H + ' L' + pts.map(p => x(p.t).toFixed(2) + ',' + y(p.v).toFixed(2)).join(' L');
+    d += ' L' + X1 + ',' + H + ' Z';
+    let lines = '', labels = '';
     const step = maxV > 4000 ? 2000 : 1000;
     for (let v = step; v <= maxV; v += step) {
-      lines += '<line x1="0" x2="100" y1="' + y(v).toFixed(2) + '" y2="' + y(v).toFixed(2) + '" stroke="rgba(242,234,217,.10)" stroke-width=".4" stroke-dasharray="1.6 1.6"/>';
-      lines += '<text x="1.5" y="' + (y(v) - 1.6).toFixed(2) + '" text-anchor="start" font-size="2.8" fill="rgba(242,234,217,.42)" font-family="Marcellus,serif">' + (v / 1000) + 'F</text>';
+      lines += '<line x1="' + X0 + '" x2="' + X1 + '" y1="' + y(v).toFixed(2) + '" y2="' + y(v).toFixed(2) + '" stroke="rgba(242,234,217,.10)" stroke-width=".4" stroke-dasharray="1.6 1.6"/>';
+      labels += '<span style="bottom:' + ((v / maxV) * 100).toFixed(1) + '%">' + (v / 1000) + 'F</span>';
     }
     const lastP = pts[pts.length - 1];
     $('#growthChart').innerHTML =
-      '<svg viewBox="0 0 100 104" preserveAspectRatio="none" role="img" aria-label="누적 돌 성장 그래프">' +
+      '<svg viewBox="0 0 108 104" preserveAspectRatio="none" role="img" aria-label="누적 돌 성장 그래프">' +
       '<defs><linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9a464" stop-opacity=".42"/><stop offset="1" stop-color="#c9a464" stop-opacity="0"/></linearGradient></defs>' +
       lines +
       '<path d="' + d + '" fill="url(#gArea)"/>' +
-      '<path d="' + d.replace(/ L100,100 Z$/, '') + '" fill="none" stroke="#e0c48f" stroke-width=".7" stroke-linejoin="round"/>' +
+      '<path d="' + d.replace(/ L106,100 Z$/, '') + '" fill="none" stroke="#e0c48f" stroke-width=".7" stroke-linejoin="round"/>' +
       '<circle cx="' + x(lastP.t).toFixed(2) + '" cy="' + y(lastP.v).toFixed(2) + '" r="1.4" fill="#f4e3bd"/>' +
-      '</svg>';
+      '</svg><div class="growth__ylab">' + labels + '</div>';
   }
 
   function renderMilestones(stones, floors) {
