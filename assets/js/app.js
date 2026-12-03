@@ -6,7 +6,11 @@
 (function () {
   'use strict';
 
-  const { STONES, STONE_MAP, HILLS, HILL_MAP, buildDemo, nf, fmtDate, dayKey, timeAgo, checkText, makeCode, DEMO_COUNT } = HUSH;
+  const { STONES, STONE_MAP, HILLS, HILL_MAP, buildDemo, nf, fmtDate, dayKey, timeAgo, checkText, makeCode, DEMO_COUNT,
+    stoneName, stoneTag, stoneNote, hillName, hillTag, hillShort, hillCopy, hillMotto, hillWeather, hillPlace } = HUSH;
+  const t = (k, v) => window.I18N.t(k, v);
+  const unit = (k, n) => t(n === 1 ? 'unit.' + k : 'unit.' + k + 's');
+  const countOf = n => t(n === 1 ? 'hist.countOne' : 'hist.count', { n: nf(n) });
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const KEY = 'hushstone.v1';
@@ -81,7 +85,7 @@
       wrap.innerHTML = `<div class="confirm__scrim"></div>
         <div class="confirm__box" role="dialog" aria-modal="true">
           <p>${msg}</p>
-          <div><button class="btn-ghost" data-no>취소</button><button class="btn-primary" data-yes>${okLabel || '확인'}</button></div>
+          <div><button class="btn-ghost" data-no>${t('confirm.cancel')}</button><button class="btn-primary" data-yes>${okLabel || t('confirm.ok')}</button></div>
         </div>`;
       document.body.appendChild(wrap);
       const done = v => { wrap.remove(); resolve(v); };
@@ -234,7 +238,7 @@
       ['altiKnob', 'altiKnobH'].forEach(id => { const el = document.getElementById(id); if (el) el.style.bottom = 'calc(' + pct + '% - 4.5px)'; });
       ['altiVal', 'altiValH'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = Math.round(v * 100); });
       const pa = document.getElementById('placeAlt');
-      if (pa) pa.innerHTML = '고도 <b>' + Math.round(v * 100) + '</b>';
+      if (pa) pa.innerHTML = t('place.alt', { n: Math.round(v * 100) });
     }
     function tick() {
       const target = Math.max(0, Math.min(1, base + bonus));
@@ -521,7 +525,7 @@
       btn.className = 'stone' + (st.mine ? ' is-mine' : '') + (lastPlaced && st.id === lastPlaced.id ? ' is-new' : '');
       btn.dataset.id = st.id;
       btn.style.cssText = '--w:' + L.w.toFixed(1) + 'px;--x:' + x.toFixed(1) + 'px;--r:' + rot.toFixed(1) + 'deg;--sy:' + L.sy.toFixed(3) + ';bottom:' + L.y.toFixed(1) + 'px;z-index:' + (i + 2);
-      btn.setAttribute('aria-label', hillOf(st).name + ' ' + STONE_MAP[st.stone].name + ' · ' + st.words.join(' · '));
+      btn.setAttribute('aria-label', hillName(st.hill) + ' ' + stoneName(st.stone) + ' · ' + st.words.join(' · '));
       btn.innerHTML = '<img class="stone__side" src="' + stoneImg(st) + '" alt=""><img class="stone__top" src="' + stoneImg(st) + '" alt="">';
       el.appendChild(btn);
     });
@@ -592,13 +596,13 @@
     const today = dayKey(Date.now());
     const todayStones = stones.filter(s => dayKey(s.ts) === today);
     $('#noteLeft').innerHTML = latest
-      ? '<i>●</i>' + latest.n.toLocaleString('en-US') + '번째 돌이 놓인 지 ' + timeAgo(latest.ts)
+      ? '<i>●</i>' + t('note.latest', { n: latest.n.toLocaleString('en-US'), ago: timeAgo(latest.ts) })
       : '';
     $('#noteRight').innerHTML = todayStones.length
-      ? '<i>●</i>오늘 ' + nf(todayStones.length) + '개의 마음이 쌓였어요'
+      ? '<i>●</i>' + t('count.today', { n: nf(todayStones.length) })
       : '';
-    $('#liveNote').textContent = todayStones.length ? '오늘 ' + nf(todayStones.length) + '개의 마음이 쌓였어요' : '지금 누군가 돌을 얹고 있어요';
-    $('#stageUnder').textContent = stones.length ? '탑 위의 돌을 눌러 마음을 읽어 보세요' : '첫 돌을 놓아 주세요';
+    $('#liveNote').textContent = todayStones.length ? t('count.today', { n: nf(todayStones.length) }) : t('count.live');
+    $('#stageUnder').textContent = stones.length ? t('hero.stageHint') : t('hero.stageFirst');
 
     renderFound();
     renderStream();
@@ -622,10 +626,10 @@
       b.innerHTML =
         '<span class="hill-card__bg" style="background-image:url(' + hillBgOf(h) + ');background-position:' + (BG_POS[h.bg] || '50% 50%') + ';filter:' + (HILL_GRADE[h.key] || '') + '"></span>' +
         '<span class="hill-card__body">' +
-          '<span class="hill-card__top"><svg class="hill-card__ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/></svg><span class="hill-card__en">' + h.en + '</span></span>' +
-          '<span class="hill-card__name">' + h.name + '</span>' +
-          '<span class="hill-card__copy">' + h.copy + '</span>' +
-          '<span class="hill-card__foot"><span class="hill-card__bar"><i style="width:' + pct + '%"></i></span><span class="hill-card__today">오늘 ' + todays + '<i class="hill-total"> · 모두 ' + nf(totalHill) + '</i></span></span>' +
+          '<span class="hill-card__top"><svg class="hill-card__ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/></svg><span class="hill-card__en">' + hillTag(h.key) + '</span></span>' +
+          '<span class="hill-card__name">' + hillName(h.key) + '</span>' +
+          '<span class="hill-card__copy">' + hillCopy(h.key) + '</span>' +
+          '<span class="hill-card__foot"><span class="hill-card__bar"><i style="width:' + pct + '%"></i></span><span class="hill-card__today">' + t('hill.today', { n: todays }) + '<i class="hill-total">' + t('hill.total', { n: nf(totalHill) }) + '</i></span></span>' +
         '</span>';
       b.onclick = () => { S.settings.hill = h.key; S.settings.sky = S.settings.sky; save(); place.stone = h.stones[0]; place.hillKey = h.key; go('place'); };
       wrap.appendChild(b);
@@ -641,8 +645,8 @@
     founded.i = Math.min(founded.i, Math.max(0, pool.length - 1));
     const st = pool[founded.i];
     if (!st) return;
-    $('#foundWords').textContent = st.pub === false ? '비공개된 마음' : st.words.join(' · ');
-    $('#foundMeta').textContent = hillOf(st).name + ' · ' + STONE_MAP[st.stone].name + ' · No. ' + nf(st.n);
+    $('#foundWords').textContent = st.pub === false ? t('sheet.hidden') : st.words.join(' · ');
+    $('#foundMeta').textContent = hillName(st.hill) + ' · ' + stoneName(st.stone) + ' · No. ' + nf(st.n);
     $('#found').onclick = null;
   }
   $('#foundNext') && ($('#foundNext').onclick = () => {
@@ -660,7 +664,7 @@
   function renderStream() {
     const track = $('#streamTrack');
     const stones = all().slice(-26).reverse();
-    const item = st => '<span class="stream__item"><b>' + (st.pub === false ? '비공개된 마음' : st.words.join(' · ')) + '</b><span>' + st.city + ' · ' + timeAgo(st.ts) + '</span></span>';
+    const item = st => '<span class="stream__item"><b>' + (st.pub === false ? t('sheet.hidden') : st.words.join(' · ')) + '</b><span>' + st.city + ' · ' + timeAgo(st.ts) + '</span></span>';
     const html = stones.map(item).join('');
     track.innerHTML = html + html;
   }
@@ -683,11 +687,11 @@
           '<div class="cairn" data-hill-preview="' + h.key + '"></div>' +
         '</div>' +
         '<div class="hill-col__info">' +
-          '<div class="hill-col__name"><h2>' + h.name + '</h2><span>' + h.en + '</span></div>' +
-          '<p class="hill-col__copy">' + h.copy + '</p>' +
-          '<div class="hill-col__meta"><span>돌 <b>' + STONE_MAP[h.stones[0]].name + '</b></span><span>하늘 <b>' + h.weather + '</b></span><span>모두 <b>' + nf(count) + '</b></span></div>' +
-          '<div class="hill-col__meta"><span>배경 <b>' + h.place + '</b></span></div>' +
-          '<button class="hill-col__go" data-go="' + h.key + '">이 언덕으로 <svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>' +
+          '<div class="hill-col__name"><h2>' + hillName(h.key) + '</h2><span>' + hillTag(h.key) + '</span></div>' +
+          '<p class="hill-col__copy">' + hillCopy(h.key) + '</p>' +
+          '<div class="hill-col__meta"><span>' + t('hill.meta.stone') + ' <b>' + stoneName(h.stones[0]) + '</b></span><span>' + t('hill.meta.sky') + ' <b>' + hillWeather(h.key) + '</b></span><span>' + t('hill.meta.all') + ' <b>' + nf(count) + '</b></span></div>' +
+          '<div class="hill-col__meta"><span>' + t('hill.meta.bg') + ' <b>' + hillPlace(h.key) + '</b></span></div>' +
+          '<button class="hill-col__go" data-go="' + h.key + '">' + t('hill.go') + ' <svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>' +
         '</div>';
       wrap.appendChild(col);
     });
@@ -718,8 +722,8 @@
     Alt.setBase(towerAltitude());
     const chip = $('#placeHillChip');
     chip.style.setProperty('--ac', h.color);
-    chip.querySelector('b').textContent = h.name;
-    chip.querySelector('span').textContent = h.weather + ' · ' + h.en;
+    chip.querySelector('b').textContent = hillName(h.key);
+    chip.querySelector('span').textContent = hillWeather(h.key) + ' · ' + hillTag(h.key);
 
     // stone grid
     const grid = $('#stoneGrid');
@@ -728,8 +732,8 @@
         const b = document.createElement('button');
         b.className = 'stone-opt';
         b.dataset.stone = s.key;
-        b.title = s.note;
-        b.innerHTML = '<img src="assets/stones/' + s.key + '.png" alt=""><b>' + s.name + '</b>';
+        b.title = stoneNote(s.key);
+        b.innerHTML = '<img src="assets/stones/' + s.key + '.png" alt=""><b>' + stoneName(s.key) + '</b>';
         b.onclick = () => { place.stone = s.key; syncStoneGrid(); renderPreview(true); stoneTap(); };
         grid.appendChild(b);
       });
@@ -744,7 +748,7 @@
   function syncStoneGrid() {
     $$('#stoneGrid .stone-opt').forEach(b => b.classList.toggle('is-on', b.dataset.stone === place.stone));
     $('#floatStone').src = 'assets/stones/' + place.stone + '.png';
-    $('#floatStone').alt = STONE_MAP[place.stone].name;
+    $('#floatStone').alt = stoneName(place.stone);
   }
   function renderPreview(onlyImg) {
     const stones = all().slice(-13);
@@ -803,20 +807,20 @@
       return { ok: true, msg: '' };
     }
     if (!w.length) return { ok: false, msg: '' };
-    if (w.length < 3) return { ok: false, msg: '세 단어를 모두 채워 주세요.' };
+    if (w.length < 3) return { ok: false, msg: t('place.needThree') };
     for (const one of w) {
-      if (one.length > 6) return { ok: false, msg: '한 단어는 6자까지 쓸 수 있어요.' };
+      if (one.length > 6) return { ok: false, msg: t('place.wordMax') };
       const c = checkText(one);
       if (!c.ok) return c;
     }
-    if (w.join(' ').length > 24) return { ok: false, msg: '조금 짧게 남겨 주세요.' };
+    if (w.join(' ').length > 24) return { ok: false, msg: t('place.tooLong') };
     return { ok: true, msg: '' };
   }
   function validatePlace() {
     const c = wordsCheck();
     const msg = $('#fieldMsg');
     const btn = $('#btnPlace');
-    if (c.ok) { msg.textContent = '남길 수 있는 마음입니다'; msg.className = 'field-msg ok'; }
+    if (c.ok) { msg.textContent = t('place.msgOk'); msg.className = 'field-msg ok'; }
     else { msg.textContent = c.msg || ''; msg.className = 'field-msg'; }
     const blocked = $('#btnPlace').dataset.blocked === '1';
     btn.disabled = !c.ok || blocked;
@@ -828,50 +832,9 @@
     const pin = $('#balancePin');
     pin.style.left = place.marker + '%';
   }
-  $('#balanceBtn').onclick = () => {
-    if (place.balanceRun) return;
-    let t0 = performance.now();
-    const cap = 1400 + Math.random() * 900;
-    place.balanceRun = 1;
-    $('#balanceBtn').textContent = '멈추기';
-    const step = now => {
-      const el = now - t0;
-      const p = 50 + Math.sin(el / 420) * (46 - Math.min(30, el / 90));
-      place.marker = p;
-      renderBalance();
-      if (!place.balanceRun || el > 9000) return;
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-    // stop by user
-    place.balanceStop = () => {
-      place.balanceRun = null;
-      place.marker = Math.max(2, Math.min(98, place.marker));
-      const off = Math.abs(place.marker - 50);
-      const score = Math.max(12, Math.round(100 - off * 2.05));
-      place.score = score;
-      $('#balanceVal').textContent = score + '%';
-      $('#balanceMsg').textContent = score > 86 ? '중심에 가깝습니다' : score > 62 ? '조금 기울었습니다' : '많이 기울었습니다';
-      $('#balancePin').style.background = score > 86 ? 'var(--gold-2)' : score > 62 ? '#d8b98a' : '#c98a70';
-      $('#balanceBtn').textContent = '다시 잡기';
-      renderBalance();
-      place.score = score;
-    };
-    $('#balanceBtn').onclick = () => { place.balanceStop && place.balanceStop(); place.balanceStop = null; $('#balanceBtn').onclick = startBalance; };
-    // safety auto stop
-    setTimeout(() => { if (place.balanceRun && place.balanceStop) { const f = place.balanceStop; place.balanceStop = null; f(); $('#balanceBtn').onclick = startBalance; } }, 2600);
-  };
-  function startBalance() {
-    place.score = null;
-    $('#balanceVal').textContent = '—';
-    $('#balanceMsg').textContent = '균형을 잡아 보세요';
-    $('#balanceBtn').textContent = '균형 잡기';
-    place.marker = 50; renderBalance();
-    $('#balanceBtn').onclick();
-  }
-  // simpler re-entry: reset handler each time the screen renders
+  /* --- balance (the handler is rebound by bindBalance on boot) --- */
   function bindBalance() {
-    $('#balanceBtn').textContent = place.score ? '다시 잡기' : '균형 잡기';
+    $('#balanceBtn').textContent = place.score ? t('place.balanceAgain') : t('place.balanceGo');
     $('#balanceBtn').onclick = () => {
       if (place.balanceRun) {
         place.balanceRun = null;
@@ -879,15 +842,15 @@
         const score = Math.max(12, Math.round(100 - off * 2.05));
         place.score = score;
         $('#balanceVal').textContent = score + '%';
-        $('#balanceMsg').textContent = score > 86 ? '중심에 가깝습니다' : score > 62 ? '조금 기울었습니다' : '많이 기울었습니다';
+        $('#balanceMsg').textContent = score > 86 ? t('place.balanceCenter') : score > 62 ? t('place.balanceLittle') : t('place.balanceLot');
         $('#balancePin').style.background = score > 86 ? 'var(--gold-2)' : score > 62 ? '#d8b98a' : '#c98a70';
-        $('#balanceBtn').textContent = '다시 잡기';
+        $('#balanceBtn').textContent = t('place.balanceAgain');
         return;
       }
       place.score = null; place.marker = 50;
       $('#balanceVal').textContent = '—';
-      $('#balanceMsg').textContent = '균형을 잡는 중…';
-      $('#balanceBtn').textContent = '멈추기';
+      $('#balanceMsg').textContent = t('place.balanceOn');
+      $('#balanceBtn').textContent = t('place.balanceStop');
       const t0 = performance.now();
       place.balanceRun = 1;
       const step = now => {
@@ -906,9 +869,7 @@
   $$('#pubToggle .pub__btn').forEach(b => b.onclick = () => {
     place.pub = b.dataset.pub === '1';
     $$('#pubToggle .pub__btn').forEach(x => x.classList.toggle('is-on', x === b));
-    $('#pubNote').textContent = place.pub
-      ? '세계의 세 단어 스트림과 돌 상세에 그대로 보입니다.'
-      : '탑에는 그대로 남고, 다른 사람에게는 ‘비공개된 마음’으로 보입니다.';
+    $('#pubNote').textContent = place.pub ? t('place.pubNoteAll') : t('place.pubNotePrivate');
   });
 
   /* --- place --- */
@@ -925,8 +886,8 @@
       hill: place.hillKey || S.settings.hill,
       stone: place.stone,
       words: words,
-      lang: 'ko',
-      city: '이 기기',
+      lang: window.I18N.lang,
+      city: t('city.device'),
       mine: true,
       pub: place.pub,
       lean: place.score != null ? (place.marker - 50) / 50 : 0,
@@ -969,10 +930,10 @@
     void img.offsetWidth;
 
     const h = hillOf(st);
-    $('#cerSide').innerHTML = h.name + '의<br>마음 하나가';
-    $('#cerWords').innerHTML = (st.pub === false ? '비공개된 마음' : st.words.join('<br>'));
-    $('#cerMeta').textContent = 'No. ' + nf(st.n) + ' · ' + STONE_MAP[st.stone].name + ' · ' + new Date(st.ts).toTimeString().slice(0, 5);
-    $('#cerLive').textContent = st.n + '번째 돌이 놓였습니다.';
+    $('#cerSide').innerHTML = t('cer.side', { h: hillName(st.hill) });
+    $('#cerWords').innerHTML = (st.pub === false ? t('sheet.hidden') : st.words.join('<br>'));
+    $('#cerMeta').textContent = 'No. ' + nf(st.n) + ' · ' + stoneName(st.stone) + ' · ' + new Date(st.ts).toTimeString().slice(0, 5);
+    $('#cerLive').textContent = t('cer.aria', { n: st.n });
 
     const halo = $('.halo');
     halo.style.top = slot ? 'calc(100% - ' + (slot.y + slot.h * .55) + 'px)' : '8%';
@@ -1024,7 +985,7 @@
     place.score = null; place.marker = 50;
     go('plaza');
     setTimeout(() => { lastPlaced = null; }, 2600);
-    toast('탑 위에 놓였습니다 · No. ' + nf((lastPlaced && lastPlaced.n) || 0));
+    toast(t('cer.toast', { n: nf((lastPlaced && lastPlaced.n) || 0) }));
   }
 
   /* ================= 04 sheet ================= */
@@ -1037,18 +998,18 @@
     const mine = !!st.mine;
     const hiddenWords = !mine && st.pub === false;
     $('#sheetImg').src = stoneImg(st);
-    $('#sheetImg').alt = sm.name;
+    $('#sheetImg').alt = stoneName(st.stone);
     const m = marksOf(st);
-    $('#sheetCrumb').textContent = h.name + ' · ' + sm.en + ' · No. ' + nf(st.n);
-    $('#sheetWords').textContent = hiddenWords ? '비공개된 마음' : st.words.join(' · ');
-    $('#sheetHillEn').textContent = sm.en + ' · ' + h.en;
-    $('#sheetTrans').textContent = h.motto;
-    $('#metaHill').textContent = h.name;
-    $('#metaStone').textContent = sm.name;
+    $('#sheetCrumb').textContent = hillName(st.hill) + ' · ' + stoneTag(st.stone) + ' · No. ' + nf(st.n);
+    $('#sheetWords').textContent = hiddenWords ? t('sheet.hidden') : st.words.join(' · ');
+    $('#sheetHillEn').textContent = stoneTag(st.stone) + ' · ' + hillTag(st.hill);
+    $('#sheetTrans').textContent = hillMotto(st.hill);
+    $('#metaHill').textContent = hillName(st.hill);
+    $('#metaStone').textContent = stoneName(st.stone);
     $('#metaWhen').textContent = fmtDate(st.ts, true);
     $('#metaNo').textContent = 'No. ' + nf(st.n);
-    $('#sheetWho').textContent = mine ? '내가 놓은 마음' : '누군가의 마음';
-    $('#sheetPlaced').textContent = 'PLACED ' + fmtDate(st.ts, true) + ' · ' + st.city;
+    $('#sheetWho').textContent = mine ? t('sheet.mine') : t('sheet.someone');
+    $('#sheetPlaced').textContent = t('sheet.placed', { t: fmtDate(st.ts, true) + ' · ' + st.city });
     $('#sheetEngrave').textContent = hiddenWords ? '' : st.words.join(' · ');
     $('#cntFlower').textContent = nf(m.flower);
     $('#cntCoin').textContent = nf(m.coin);
@@ -1056,7 +1017,7 @@
     $('#fxLayer').innerHTML = '';
     $('#mineBox').hidden = !mine;
     if (mine) {
-      $('#mineBadge').textContent = st.pub === false ? '나만 간직하기' : '전체 공개';
+      $('#mineBadge').textContent = st.pub === false ? t('badge.private') : t('badge.public');
       $('#mineBadge').className = 'badge' + (st.pub === false ? ' badge--private' : '');
     }
     updateOfferState();
@@ -1089,20 +1050,20 @@
   }
   $$('.offer').forEach(b => b.onclick = () => {
     if (!current) return;
-    const t = b.dataset.offer;
-    if (givenToday(current, t)) { toast('오늘은 이미 남겼어요. 내일 다시 올 수 있어요.'); return; }
+    const t2 = b.dataset.offer;
+    if (givenToday(current, t2)) { toast(t('sheet.already')); return; }
     const g = S.given[current.id] || (S.given[current.id] = {});
-    g[t] = g[t] || { n: 0, l: null };
-    g[t].n++; g[t].l = dayKey(Date.now());
+    g[t2] = g[t2] || { n: 0, l: null };
+    g[t2].n++; g[t2].l = dayKey(Date.now());
     save();
     const m = marksOf(current);
     $('#cntFlower').textContent = nf(m.flower);
     $('#cntCoin').textContent = nf(m.coin);
     $('#cntWater').textContent = nf(m.water);
-    spawnFx(t);
+    spawnFx(t2);
     offeringChime();
     updateOfferState();
-    toast(t === 'flower' ? '들꽃 한 송이를 꽂았습니다' : t === 'coin' ? '동전 하나를 얹었습니다' : '물을 한 번 뿌렸습니다');
+    toast(t2 === 'flower' ? t('sheet.flowerDone') : t2 === 'coin' ? t('sheet.coinDone') : t('sheet.waterDone'));
   });
   function spawnFx(type) {
     const layer = $('#fxLayer');
@@ -1122,9 +1083,9 @@
   }
   $('#reportBtn').onclick = async () => {
     if (!current) return;
-    const ok = await confirmBox('이 돌의 문구를 운영팀에 신고할까요? 신고한 내용은 되돌릴 수 없습니다.', '신고');
+    const ok = await confirmBox(t('sheet.reportConfirm'), t('sheet.report'));
     if (!ok) return;
-    toast('신고가 접수되었습니다. 검토 후 조치합니다.');
+    toast(t('sheet.reportDone'));
     const g = S.given[current.id] || (S.given[current.id] = {});
     g.reported = 1; save();
   };
@@ -1132,10 +1093,10 @@
     if (!current || !current.mine) return;
     current.pub = current.pub === false ? true : false;
     save();
-    $('#mineBadge').textContent = current.pub === false ? '나만 간직하기' : '전체 공개';
+    $('#mineBadge').textContent = current.pub === false ? t('badge.private') : t('badge.public');
     $('#mineBadge').className = 'badge' + (current.pub === false ? ' badge--private' : '');
     if ($('#sheetCrumb')) $('#sheetWords').textContent = current.words.join(' · ');
-    toast(current.pub === false ? '이제 나만 봅니다' : '이제 모두가 봅니다');
+    toast(current.pub === false ? t('sheet.nowPrivate') : t('sheet.nowPublic'));
     renderMe();
   };
 
@@ -1154,17 +1115,20 @@
     applySky();
     Alt.setBase(.22);
     $('#totalStones').textContent = nf(total());
-    $('#meMeta').innerHTML = '지금 함께 쌓는 중 <b>' + nf(total()) + '</b>';
+    $('#meMeta').innerHTML = t('me.meta', { n: nf(total()) });
     const mine = S.mine;
     const pub = mine.filter(m => m.pub !== false).length;
     $('#statStreak').textContent = streakDays();
-    $('#statStreakSub').textContent = streakDays() ? '오늘까지 이어지는 중' : '오늘 놓으면 시작됩니다';
+    $('#statStreakSub').textContent = streakDays() ? t('me.streakN') : t('me.streak0');
     $('#statMine').textContent = mine.length;
-    $('#statMineSub').textContent = '공개 ' + pub + ' · 비공개 ' + (mine.length - pub);
+    $('#statMineSub').textContent = t('me.stonesSub', { a: pub, b: mine.length - pub });
     let recv = 0;
     mine.forEach(m => { const x = marksOf(m); recv += x.flower + x.coin + x.water; });
     $('#statMarks').textContent = nf(recv);
-    $('#statMarksSub').textContent = recv ? '들꽃·동전·물방울' : '아직 다녀간 사람이 없어요';
+    $('#statMarksSub').textContent = recv ? t('me.marksN') : t('me.marks0');
+    $('#statStreakUnit').textContent = unit('day', streakDays());
+    $('#statMineUnit').textContent = unit('stone', mine.length);
+    $('#statMarksUnit').textContent = unit('mark', recv);
     $('#recCode').textContent = S.code;
 
     renderDateBar();
@@ -1184,11 +1148,11 @@
     const first = new Date(base.getFullYear(), base.getMonth(), 1);
     const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
     const bar = $('#datebar');
-    let html = '<div class="datebar__row"><span class="datebar__month">' + first.getFullYear() + '년 ' + (first.getMonth() + 1) + '월</span>' +
-      '<span><button class="datebar__all' + (view.day ? '' : ' is-on') + '" data-all>전체 기간</button></span>' +
-      '<span class="datebar__nav"><button data-prev aria-label="이전 달">‹</button><button data-next aria-label="다음 달">›</button></span></div>';
+    let html = '<div class="datebar__row"><span class="datebar__month">' + t('me.month', { y: first.getFullYear(), m: (first.getMonth() + 1), mon: window.I18N.monthName(first.getMonth()) }) + '</span>' +
+      '<span><button class="datebar__all' + (view.day ? '' : ' is-on') + '" data-all>' + t('me.allPeriod') + '</button></span>' +
+      '<span class="datebar__nav"><button data-prev aria-label="' + t('me.prev') + '">‹</button><button data-next aria-label="' + t('me.next') + '">›</button></span></div>';
     html += '<div class="week">';
-    const wd = ['월', '화', '수', '목', '금', '토', '일'];
+    const wd = window.I18N.weekNames(false);
     for (let i = 0; i < 7; i++) {
       const d = new Date(start); d.setDate(start.getDate() + i);
       const k = dayKey(d.getTime());
@@ -1212,23 +1176,23 @@
     if (view.day) list = list.filter(m => dayKey(m.ts) === view.day);
     $('#listCount').textContent = S.mine.length;
     if (!list.length) {
-      wrap.innerHTML = '<div class="empty"><b>' + (S.mine.length ? '이 구간에는 돌이 없습니다' : '아직 놓은 돌이 없습니다') + '</b>' +
-        (S.mine.length ? '다른 날짜를 골라 보세요.' : '첫 돌을 놓으면 이곳에 기록이 남습니다.<br>돌 하나는 하루에 한 개까지.') + '</div>';
+      wrap.innerHTML = '<div class="empty"><b>' + (S.mine.length ? t('me.emptyRange') : t('me.emptyNone')) + '</b>' +
+        (S.mine.length ? t('me.emptyRangeSub') : t('me.emptyNoneSub')) + '</div>';
       return;
     }
     let html = '', lastDay = '';
     list.forEach(m => {
       const k = dayKey(m.ts);
       if (k !== lastDay) {
-        html += '<p class="me-day">' + fmtDate(m.ts) + ' · ' + ['일', '월', '화', '수', '목', '금', '토'][new Date(m.ts).getDay()] + '요일</p>';
+        html += '<p class="me-day">' + fmtDate(m.ts) + ' · ' + t('date.weekday', { w: window.I18N.weekday(new Date(m.ts)) }) + '</p>';
         lastDay = k;
       }
       const mk = marksOf(m);
       html += '<button class="me-row" data-open="' + m.id + '">' +
         '<span class="me-row__img"><img src="' + stoneImg(m) + '" alt=""></span>' +
         '<span class="me-row__mid"><span class="me-row__words">' + (m.pub === false ? '🔒 ' : '') + m.words.join(' · ') + '</span>' +
-        '<span class="me-row__meta">' + hillOf(m).name + ' · ' + STONE_MAP[m.stone].name + ' · No. ' + nf(m.n) + ' · ' + new Date(m.ts).toTimeString().slice(0, 5) + '</span></span>' +
-        '<span class="me-row__right"><span class="badge' + (m.pub === false ? ' badge--private' : '') + '">' + (m.pub === false ? '나만' : '공개') + '</span>' +
+        '<span class="me-row__meta">' + hillName(m.hill) + ' · ' + stoneName(m.stone) + ' · No. ' + nf(m.n) + ' · ' + new Date(m.ts).toTimeString().slice(0, 5) + '</span></span>' +
+        '<span class="me-row__right"><span class="badge' + (m.pub === false ? ' badge--private' : '') + '">' + (m.pub === false ? t('badge.mineShort') : t('badge.pubShort')) + '</span>' +
         '<span class="me-row__marks">✿ ' + (mk.flower) + ' · ◉ ' + (mk.coin) + ' · ◌ ' + (mk.water) + '</span></span></button>';
     });
     wrap.innerHTML = html;
@@ -1241,8 +1205,8 @@
   });
   function renderMini() {
     const el = $('#miniCairn');
-    $('#miniCount').textContent = S.mine.length + (S.mine.length === 1 ? ' STONE' : ' STONES');
-    if (!S.mine.length) { el.innerHTML = '<p class="mini__empty">아직 쌓은 돌이 없습니다</p>'; return; }
+    $('#miniCount').textContent = S.mine.length === 1 ? t('me.unitStone', { n: S.mine.length }) : t('me.unitStones', { n: S.mine.length });
+    if (!S.mine.length) { el.innerHTML = '<p class="mini__empty">' + t('me.miniEmpty') + '</p>'; return; }
     paintCairn(el, S.mine, { limit: 9 });
   }
   function renderCollect() {
@@ -1253,17 +1217,17 @@
     $('#collectCount').textContent = owned + '/8';
     $('#collectGrid').innerHTML = STONES.map(s => {
       const n = counts[s.key] || 0;
-      return '<div class="collect__cell' + (n ? '' : ' is-empty') + '" title="' + s.name + '">' +
-        (n ? '<img src="assets/stones/' + s.key + '.png" alt="' + s.name + '">' : '') +
+      return '<div class="collect__cell' + (n ? '' : ' is-empty') + '" title="' + stoneName(s.key) + '">' +
+        (n ? '<img src="assets/stones/' + s.key + '.png" alt="' + stoneName(s.key) + '">' : '') +
         (n ? '<em>' + n + '</em>' : '') + '</div>';
     }).join('');
   }
   $('#copyCode').onclick = async () => {
     try {
       await navigator.clipboard.writeText(S.code);
-      toast('복구 코드를 복사했습니다');
+      toast(t('me.copyOk'));
     } catch (e) {
-      toast('복사가 막혀 있습니다. 코드를 길게 눌러 복사해 주세요: ' + S.code, 5200);
+      toast(t('me.copyFail', { code: S.code }), 5200);
     }
   };
   $('#exportBtn').onclick = () => {
@@ -1277,7 +1241,7 @@
     a.download = 'hushstone-' + dayKey(Date.now()) + '.json';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    toast('내보냈습니다 · ' + S.mine.length + '개의 돌');
+    toast(t('me.exported', { n: S.mine.length }));
   };
   $('#importBtn').onclick = () => $('#importFile').click();
   $('#importFile').onchange = async (e) => {
@@ -1286,16 +1250,16 @@
       const text = await f.text();
       const data = JSON.parse(text);
       if (data.app !== 'hushstone' || !Array.isArray(data.stones)) throw new Error('bad');
-      const ok = await confirmBox('이 파일의 돌 ' + data.stones.length + '개로 이 기기의 기록을 바꿀까요? 지금 있는 내 돌 ' + S.mine.length + '개는 덮어씁니다.', '불러오기');
+      const ok = await confirmBox(t('me.importConfirm', { n: data.stones.length, m: S.mine.length }), t('me.import'));
       if (!ok) return;
       S.mine = data.stones.map(x => Object.assign({}, x, { mine: true }));
       S.given = data.given || {};
       S.code = data.code || S.code;
       S.mine.sort((a, b) => a.ts - b.ts);
       S.mine.forEach((m, i) => m.n = DEMO_COUNT + i + 1);
-      save(); renderMe(); toast('불러왔습니다 · ' + S.mine.length + '개의 돌');
+      save(); renderMe(); toast(t('me.imported', { n: S.mine.length }));
     } catch (err) {
-      toast('이 파일은 Hushstone 기록이 아닙니다');
+      toast(t('me.importBad'));
     } finally {
       e.target.value = '';
     }
@@ -1310,10 +1274,10 @@
     const floors = Math.max(1, Math.ceil(T / 1000));
     view.floor = Math.min(view.floor || floors, floors);
     $('#histTotal').textContent = nf(T);
-    $('#floorNow').textContent = floors;
     $('#unifiedFloor').textContent = floors + 'F';
     $('#totalStones').textContent = nf(T);
-    $('#floorTotalWord').textContent = ['한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'][Math.min(9, floors - 1)] || floors;
+    $('#histTitle').innerHTML = t('hist.title', { w: window.I18N.numeral(floors) });
+    $('#histSub').innerHTML = t('hist.sub', { n: floors });
 
     Alt.setBase(floorAltitude(view.floor, floors));
     renderGrowth(stones);
@@ -1350,7 +1314,7 @@
     }
     const lastP = pts[pts.length - 1];
     $('#growthChart').innerHTML =
-      '<svg viewBox="0 0 108 104" preserveAspectRatio="none" role="img" aria-label="누적 돌 성장 그래프">' +
+      '<svg viewBox="0 0 108 104" preserveAspectRatio="none" role="img" aria-label="' + t('hist.growthAria') + '">' +
       '<defs><linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9a464" stop-opacity=".42"/><stop offset="1" stop-color="#c9a464" stop-opacity="0"/></linearGradient></defs>' +
       lines +
       '<path d="' + d + '" fill="url(#gArea)"/>' +
@@ -1361,20 +1325,19 @@
 
   function renderMilestones(stones, floors) {
     const ms = [];
-    ms.push({ n: 1, st: stones[0], label: '첫 번째 돌' });
+    ms.push({ n: 1, st: stones[0], label: t('hist.firstStone') });
     for (let f = 2; f <= floors; f++) {
       const st = stones[(f - 1) * 1000];
-      if (st) ms.push({ n: (f - 1) * 1000 + 1, st: st, label: f + '층이 열림' });
+      if (st) ms.push({ n: (f - 1) * 1000 + 1, st: st, label: t('hist.floorOpened', { n: f }) });
     }
     $('#milestones').innerHTML = ms.slice(0, 6).map(m =>
-      '<div class="ms"><b>' + nf(m.n) + '</b><span>' + fmtDate(m.st.ts) + '<br><em>' + m.label + '</em> · ' + STONE_MAP[m.st.stone].name + '</span></div>'
+      '<div class="ms"><b>' + nf(m.n) + '</b><span>' + fmtDate(m.st.ts) + '<br><em>' + m.label + '</em> · ' + stoneName(m.st.stone) + '</span></div>'
     ).join('');
   }
 
   function renderStrata(stones, floors) {
     const body = $('#strataBody');
     const segs = [];
-    const themes = ['바닷가', '안개 숲', '은하수', '눈의 능선', '별의 바다'];
     for (let f = floors; f >= 1; f--) {
       const lo = (f - 1) * 1000 + 1;
       const hi = Math.min(f * 1000, stones.length);
@@ -1388,7 +1351,7 @@
       const pct = Math.max(22, (heights[i] / totalH) * 100);
       col += '<div class="strata__seg strata__seg--' + ((s.f % 4) + 1) + (s.now ? ' strata__seg--now' : '') + '" style="flex:' + pct + '">' +
         (s.now ? Math.round(s.count / 10) + '%' : '') + '</div>';
-      labs += '<div class="strata__lab"><b>' + s.f + '층' + (s.now ? ' · 쌓는 중' : '') + '</b><span>' + nf(s.count) + '개 · No. ' + nf(s.lo) + '–' + nf(s.hi) + '</span><i></i></div>';
+      labs += '<div class="strata__lab"><b>' + (s.now ? t('hist.floorNow', { n: s.f }) : t('hist.floor', { n: s.f })) + '</b><span>' + countOf(s.count) + ' · No. ' + nf(s.lo) + '–' + nf(s.hi) + '</span><i></i></div>';
     });
     body.innerHTML = '<div class="strata__col">' + col + '</div><div class="strata__labels">' + labs + '</div>';
   }
@@ -1400,9 +1363,9 @@
     if (mode === 'floor') {
       slider.min = 1; slider.max = floors; slider.value = view.floor;
       const lo = (view.floor - 1) * 1000 + 1, hi = Math.min(view.floor * 1000, stones.length);
-      $('#sliderFloor').textContent = view.floor + '층';
+      $('#sliderFloor').textContent = t('hist.floor', { n: view.floor });
       $('#sliderRange').textContent = nf(lo) + ' – ' + nf(hi);
-      $('#arcNote').textContent = '지금 화면은 최신 돌만 그립니다. 아래에서 층을 옮겨 지나간 돌을 꺼내 보세요.';
+      $('#arcNote').textContent = t('hist.arcNoteFloor');
       let ticks = '';
       for (let i = 1; i <= floors; i++) ticks += '<i class="' + (i === view.floor ? 'is-on' : '') + '"></i>';
       $('#sliderTicks').innerHTML = ticks;
@@ -1421,8 +1384,8 @@
     const mStart = m.getTime(), mEnd = new Date(m.getFullYear(), m.getMonth() + 1, 1).getTime();
     slider.min = 0; slider.max = months.length - 1; slider.value = view.arcMonth;
     $('#sliderFloor').textContent = m.getFullYear() + '.' + String(m.getMonth() + 1).padStart(2, '0');
-    $('#sliderRange').textContent = nf(stones.filter(s => s.ts >= mStart && s.ts < mEnd).length) + '개';
-    $('#arcNote').textContent = '날짜별로 그 달에 놓인 돌을 꺼내 봅니다.';
+    $('#sliderRange').textContent = countOf(stones.filter(s => s.ts >= mStart && s.ts < mEnd).length);
+    $('#arcNote').textContent = t('hist.arcNoteDate');
     let ticks = ''; months.forEach((_, i) => ticks += '<i class="' + (i === view.arcMonth ? 'is-on' : '') + '"></i>');
     $('#sliderTicks').innerHTML = ticks;
     renderArcCards(sample(stones.filter(s => s.ts >= mStart && s.ts < mEnd), 12), false);
@@ -1435,14 +1398,14 @@
   }
   function renderArcCards(list, showFloor) {
     const grid = $('#arcGrid');
-    if (!list.length) { grid.innerHTML = '<p class="empty" style="grid-column:1/-1">이 구간에는 돌이 없습니다.</p>'; return; }
+    if (!list.length) { grid.innerHTML = '<p class="empty" style="grid-column:1/-1">' + t('hist.empty') + '</p>'; return; }
     grid.innerHTML = list.map(st => {
       const m = marksOf(st);
       const hidden = st.pub === false && !st.mine;
-      return '<button class="arc-card' + (hidden ? ' arc-card--lock' : '') + '" data-arc="' + st.id + '" aria-label="No.' + st.n + ' 마음 읽기">' +
+      return '<button class="arc-card' + (hidden ? ' arc-card--lock' : '') + '" data-arc="' + st.id + '" aria-label="' + t('hist.cardAria', { n: st.n }) + '">' +
         '<span class="arc-card__img"><img src="' + stoneImg(st) + '" alt="" loading="lazy"></span>' +
-        '<span class="arc-card__words">' + (hidden ? '비공개된 마음' : st.words.join(' · ')) + '</span>' +
-        '<span class="arc-card__meta"><span>' + (showFloor ? (Math.ceil(st.n / 1000)) + '층' : fmtDate(st.ts).slice(5)) + '</span><span>No. ' + nf(st.n) + '</span></span>' +
+        '<span class="arc-card__words">' + (hidden ? t('sheet.hidden') : st.words.join(' · ')) + '</span>' +
+        '<span class="arc-card__meta"><span>' + (showFloor ? t('hist.floor', { n: Math.ceil(st.n / 1000) }) : window.I18N.fmtDay(st.ts)) + '</span><span>No. ' + nf(st.n) + '</span></span>' +
         '<span class="arc-card__counts"><span>✿ ' + m.flower + '</span><span>◉ ' + m.coin + '</span><span>◌ ' + m.water + '</span></span>' +
         '</button>';
     }).join('');
@@ -1458,12 +1421,8 @@
   /* ================= 09 a word for hushstone ================= */
   const SAY_KEY = 'hushstone.say.v1';
   const SAY_TO = 'monpick.contact' + '@' + 'gmail.com';
-  const SAY_KINDS = {
-    idea:  { kr: '개선 아이디어' },
-    bug:   { kr: '불편·오류 제보' },
-    stone: { kr: '새 돌·배경 제안' },
-    cheer: { kr: '응원의 한 마디' }
-  };
+  const SAY_KINDS = { idea: 1, bug: 1, stone: 1, cheer: 1 };
+  const sayKindLabel = k => t('say.kind.' + (SAY_KINDS[k] ? k : 'idea'));
   const SAY_MAX = 500;
   let say = { items: [], draft: null, kind: 'idea', last: null, mailBad: false };
   let sayDraftTimer = null;
@@ -1505,8 +1464,8 @@
     $('#sayCount').textContent = raw.length;
     let msg = '', ok = true;
     if (!text) { ok = false; }
-    else if (text.length < 2) { ok = false; msg = '두 글자 이상 적어 주세요.'; }
-    else if (/\d{6}[-\s]?[1-4]\d{6}/.test(text)) { ok = false; msg = '주민등록번호로 보이는 숫자는 남길 수 없어요.'; }
+    else if (text.length < 2) { ok = false; msg = t('say.msgShort'); }
+    else if (/\d{6}[-\s]?[1-4]\d{6}/.test(text)) { ok = false; msg = t('say.msgRRN'); }
     $('#sayMsg').textContent = msg;
     if (say.mailBad) ok = false;
     $('#saySubmit').disabled = !ok;
@@ -1515,7 +1474,7 @@
   function sayMailCheck() {
     const v = $('#sayMail').value.trim();
     say.mailBad = !!v && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
-    $('#sayMailMsg').textContent = say.mailBad ? '메일 주소를 다시 확인해 주세요.' : '';
+    $('#sayMailMsg').textContent = say.mailBad ? t('say.msgMail') : '';
     return !say.mailBad;
   }
 
@@ -1526,8 +1485,8 @@
     box.hidden = false;
     list.innerHTML = say.items.slice().reverse().map(it => {
       const d = new Date(it.ts);
-      const when = String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0');
-      const kind = (SAY_KINDS[it.kind] || SAY_KINDS.idea).kr;
+      const when = window.I18N.fmtDay(it.ts);
+      const kind = sayKindLabel(it.kind);
       const first = String(it.text).split('\n')[0];
       const short = first.length > 30 ? first.slice(0, 30) + '…' : first;
       return '<li class="say__row"><span class="say__row-k">' + escHtml(kind) + '</span>' +
@@ -1544,7 +1503,7 @@
   function showSayDone(item) {
     $('#sayForm').hidden = true;
     $('#sayDone').hidden = false;
-    $('#sayDoneMeta').textContent = (SAY_KINDS[item.kind] || SAY_KINDS.idea).kr + ' · ' + fmtDate(item.ts, true);
+    $('#sayDoneMeta').textContent = sayKindLabel(item.kind) + ' · ' + fmtDate(item.ts, true);
     $('#sayMailBtn').setAttribute('href', sayMailto(item));
     $('#sayBody').scrollTop = 0;
   }
@@ -1578,8 +1537,9 @@
   function onSayKey(e) { if (e.key === 'Escape') closeSay(); }
 
   function sayMailto(item) {
-    const kind = (SAY_KINDS[item.kind] || SAY_KINDS.idea).kr;
-    const body = [
+    const kind = sayKindLabel(item.kind);
+    const L = window.I18N.lang;
+    const body = L === 'ko' ? [
       'Hushstone에 남긴 말',
       '',
       '종류 : ' + kind,
@@ -1591,6 +1551,19 @@
       '— — — — —',
       '',
       '보낸 곳 : https://monpick.github.io/hushstone/'
+    ].join('\n') : [
+      'A word left for Hushstone',
+      '',
+      'Kind : ' + kind,
+      'Left at : ' + fmtDate(item.ts, true),
+      'Reply to : ' + (item.contact || 'not given'),
+      'Language : ' + L,
+      '',
+      '— — — — —',
+      item.text,
+      '— — — — —',
+      '',
+      'From : https://monpick.github.io/hushstone/'
     ].join('\n');
     return 'mailto:' + SAY_TO +
       '?subject=' + encodeURIComponent('[Hushstone] ' + kind) +
@@ -1628,14 +1601,14 @@
     $('#sayMailMsg').textContent = '';
     renderSayPast();
     showSayDone(item);
-    toast('한 마디를 남겼습니다');
+    toast(t('say.toastDone'));
     setTimeout(() => $('#sayMailBtn').focus(), 60);
   });
   $('#sayMailBtn').onclick = () => {
     const it = say.last || say.items[say.items.length - 1];
     if (!it) return;
     // the anchor carries the mailto, so the mail app opens on its own
-    toast('메일 앱을 열었습니다. 내용을 확인하고 보내 주세요.', 3200);
+    toast(t('say.toastMail'), 3200);
   };
   $('#sayAgain').onclick = () => { showSayForm(); setTimeout(() => $('#sayText').focus(), 40); };
   $('#sayClose').onclick = closeSay;
@@ -1658,29 +1631,86 @@
       muteAmbient(false);
       startAmbient();
       stoneTap();
-      toast('소리를 켰습니다');
+      toast(t('sound.onDone'));
     } else {
       stoneTap();
       setTimeout(() => muteAmbient(true), 280);
       soundOn = false;
       S.settings.sound = false; save();
-      toast('소리를 껐습니다');
+      toast(t('sound.offDone'));
     }
-    $('#soundBtn').setAttribute('aria-pressed', String(soundOn));
-    $('#soundBtn').setAttribute('aria-label', soundOn ? '소리 끄기' : '소리 켜기');
-    document.body.classList.toggle('sound-on', soundOn);
+    updateSoundBtn();
   };
   document.addEventListener('click', e => {
     const st = e.target.closest('.stone[data-id]');
     if (st) { openStone(st.dataset.id); }
   });
 
+  /* ================= language ================= */
+  function updateSoundBtn() {
+    const b = $('#soundBtn');
+    if (!b) return;
+    b.setAttribute('aria-pressed', String(soundOn));
+    b.setAttribute('aria-label', soundOn ? t('sound.off') : t('sound.on'));
+    b.setAttribute('title', t('sound.title'));
+    document.body.classList.toggle('sound-on', soundOn);
+  }
+  function closeLangMenu() {
+    const m = $('#langMenu');
+    if (!m || m.hidden) return;
+    m.hidden = true;
+    const b = $('#langToggle');
+    if (b) b.setAttribute('aria-expanded', 'false');
+  }
+  function rerenderAll() {
+    $('#hillGrid').innerHTML = '';
+    $('#stoneGrid').innerHTML = '';
+    const s = view.screen;
+    if (s === 'plaza') renderPlaza();
+    else if (s === 'hills') renderHills();
+    else if (s === 'place') { renderPlace(); bindBalance(); }
+    else if (s === 'me') renderMe();
+    else if (s === 'history') renderHistory();
+    if (!$('#sheetWrap').hidden && current) openStone(current.id);
+    if (!$('#sayWrap').hidden) {
+      renderSayPast();
+      if (!$('#sayDone').hidden && say.last) {
+        $('#sayDoneMeta').textContent = sayKindLabel(say.last.kind) + ' · ' + fmtDate(say.last.ts, true);
+        $('#sayMailBtn').setAttribute('href', sayMailto(say.last));
+      }
+    }
+  }
+  function applyLang(code) {
+    window.I18N.setLang(code);
+    S.demo = buildDemo();
+    rerenderAll();
+    updateSoundBtn();
+  }
+  $$('[data-lang]').forEach(b => b.onclick = () => {
+    const code = b.getAttribute('data-lang');
+    closeLangMenu();
+    if (code === window.I18N.lang) return;
+    applyLang(code);
+  });
+  const langToggle = $('#langToggle');
+  if (langToggle) langToggle.onclick = (e) => {
+    e.stopPropagation();
+    const m = $('#langMenu');
+    const open = m.hidden;
+    m.hidden = !open;
+    langToggle.setAttribute('aria-expanded', String(open));
+    if (open) { const on = m.querySelector('[data-lang].is-on'); if (on) on.focus(); }
+  };
+  document.addEventListener('click', e => {
+    if (!$('#lang').contains(e.target)) closeLangMenu();
+  });
+
   /* ================= boot ================= */
   function boot() {
     load();
     loadSay();
-    document.body.classList.toggle('sound-on', soundOn);
-    $('#soundBtn').setAttribute('aria-pressed', String(soundOn));
+    window.I18N.setLang(window.I18N.lang);
+    updateSoundBtn();
     applySky();
     $('#totalStones').textContent = nf(total());
     const screen = parseHash();
@@ -1706,7 +1736,10 @@
     setInterval(() => { if (S.settings.sky === 'auto') applySky(); }, 60000);
     // keyboard shortcuts
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { if (!$('#sheetWrap').hidden) closeSheet(); }
+      if (e.key === 'Escape') {
+        closeLangMenu();
+        if (!$('#sheetWrap').hidden) closeSheet();
+      }
     });
   }
   document.addEventListener('DOMContentLoaded', boot);
