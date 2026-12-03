@@ -1,45 +1,94 @@
 /* ============================================================
    HUSHSTONE — app.js
-   Vanilla. No framework, no CDN, no network. State lives in
-   localStorage; the world cairn is a local demo seed.
+   Vanilla. No framework, no CDN. The cairn lives on the server
+   (Supabase, see api.js); this device keeps its recovery code,
+   fingerprint and a small cache in localStorage.
    ============================================================ */
 (function () {
   'use strict';
 
-  const { STONES, STONE_MAP, HILLS, HILL_MAP, buildDemo, nf, fmtDate, dayKey, timeAgo, checkText, makeCode, DEMO_COUNT,
-    stoneName, stoneTag, stoneNote, hillName, hillTag, hillShort, hillCopy, hillMotto, hillWeather, hillPlace } = HUSH;
+  const { STONES, STONE_MAP, HILLS, HILL_MAP, nf, fmtDate, dayKey, utcDayKey, timeAgo, checkText, makeCode, randHex, recoveryHash,
+    wordsFromRaw, wordsText, stoneName, stoneTag, stoneNote, hillName, hillTag, hillShort, hillCopy, hillMotto, hillWeather, hillPlace } = HUSH;
   const t = (k, v) => window.I18N.t(k, v);
   const unit = (k, n) => t(n === 1 ? 'unit.' + k : 'unit.' + k + 's');
   const countOf = n => t(n === 1 ? 'hist.countOne' : 'hist.count', { n: nf(n) });
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const KEY = 'hushstone.v1';
+  const FP_KEY = 'hushstone.fp.v1';
+  const SEEN_KEY = 'hushstone.seen_floor.v1';
   const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const TODAY = () => new Date();
 
   let S = null;
-  let view = { screen: 'plaza', filter: 'all', day: null, floor: 3, arcMode: 'floor', arcMonth: 0 };
-  let place = { stone: 'jade', mode: 'three', pub: true, balance: null, marker: 50, balanceRun: null };
+  let view = { screen: 'plaza', filter: 'all', day: null, floor: 1, arcMode: 'floor', arcMonth: 0 };
+  let place = { stone: 'jade', mode: 'three', pub: true, balance: null, marker: 50, balanceRun: null, sending: false };
   let current = null;        // stone open in the sheet
   let lastPlaced = null;     // stone just placed (for highlight)
   let audio = null, soundOn = true, audioReady = false;
   let amb = null, ambMode = 'wind';
   let founded = { list: [], i: 0 };
+  let pendingFloor = null;   // floor completed by the stone just placed
+  let refreshing = false;
 
   /* ================= state ================= */
+  const emptyWorld = () => ({ total: 0, visible: 0, floors: 1, floor_size: 1000, next_floor_at: 1000, last_milestone: null });
+
+  function mapStone(row) {
+    if (!row) return null;
+    const off = row.offerings || {};
+    return {
+      id: row.id,
+      n: Number(row.stone_no),
+      ts: row.created_at ? Date.parse(row.created_at) : (row.ts || Date.now()),
+      hill: row.hill,
+      stone: row.stone_type || row.stone || 'jade',
+      words: wordsFromRaw(row.words),
+      private: (row.privacy || 'public') === 'private',
+      mine: false,
+      marks: {
+        flower: Number(off.flower != null ? off.flower : (row.offerings_flower || 0)),
+        coin: Number(off.coin != null ? off.coin : (row.offerings_coin || 0)),
+        water: Number(off.water != null ? off.water : (row.offerings_water || 0))
+      }
+    };
+  }
+
+  function register(list) {
+    list.forEach(st => { if (st && st.id) S.byId[st.id] = st; });
+    return list;
+  }
+  function stoneById(id) {
+    return S.byId[id] || null;
+  }
+
   function load() {
     let raw = null;
     try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { raw = null; }
+    let fp = null;
+    try { fp = localStorage.getItem(FP_KEY); } catch (e) { fp = null; }
+    if (!fp || fp.length < 16) {
+      fp = randHex(32);
+      try { localStorage.setItem(FP_KEY, fp); } catch (e) { /* private mode */ }
+    }
     S = {
-      demo: buildDemo(),
-      mine: (raw && Array.isArray(raw.mine)) ? raw.mine : [],
+      world: Object.assign(emptyWorld(), (raw && raw.world) || {}),
+      stones: [],
+      mine: (raw && Array.isArray(raw.mine)) ? raw.mine.map(m => Object.assign({}, m, { mine: true, marks: m.marks || { flower: 0, coin: 0, water: 0 } })) : [],
+      byId: {},
+      myIds: {},
       given: (raw && raw.given) || {},
       settings: Object.assign({ sky: 'auto', hill: 'star', sound: true }, (raw && raw.settings) || {}),
       code: (raw && raw.code) || makeCode(),
-      created: (raw && raw.created) || Date.now()
+      created: (raw && raw.created) || Date.now(),
+      fp: fp,
+      milestones: [],
+      firstStone: null,
+      hillCounts: { star: 0, wish: 0, empty: 0, love: 0 },
+      online: true,
+      loaded: false
     };
-    S.mine.sort((a, b) => a.ts - b.ts);
-    S.mine.forEach((m, i) => { m.n = DEMO_COUNT + i + 1; m.mine = true; });
+    S.mine.sort((a, b) => a.n - b.n);
+    S.mine.forEach(m => { m.mine = true; S.myIds[m.id] = 1; S.byId[m.id] = m; });
     place.stone = HILL_MAP[S.settings.hill].stones[0];
     soundOn = S.settings.sound !== false;
     save();
@@ -47,12 +96,14 @@
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify({
-        code: S.code, mine: S.mine, given: S.given, settings: S.settings, created: S.created
+        code: S.code, mine: S.mine, given: S.given, settings: S.settings, created: S.created, world: S.world
       }));
     } catch (e) { /* private mode: stay in memory */ }
   }
-  const all = () => S.demo.concat(S.mine);
-  const total = () => S.demo.length + S.mine.length;
+  /* every stone this device has seen recently (the world only ships the latest page) */
+  const all = () => S.stones;
+  const total = () => Math.max(S.world && S.world.total || 0, S.stones.length, S.mine.length);
+  const floors = () => Math.max(1, S.world.floors || Math.ceil(total() / 1000) || 1);
 
   function hash(str) {
     let h = 2166136261;
@@ -61,14 +112,82 @@
   }
   const rndOf = (id, salt) => (hash(id + (salt || '')) % 10000) / 10000;
 
-  const marksOf = (st) => {
-    const g = S.given[st.id];
-    return {
-      flower: (st.marks ? st.marks.flower : 0) + (g && g.flower ? g.flower.n : 0),
-      coin: (st.marks ? st.marks.coin : 0) + (g && g.coin ? g.coin.n : 0),
-      water: (st.marks ? st.marks.water : 0) + (g && g.water ? g.water.n : 0)
-    };
-  };
+  const marksOf = (st) => (st && st.marks) || { flower: 0, coin: 0, water: 0 };
+
+  /* ================= server ================= */
+  function setNet(ok) {
+    S.online = ok;
+    const n = $('#netNote');
+    if (n) n.hidden = ok;
+  }
+
+  async function refresh(opts) {
+    if (refreshing) return;
+    refreshing = true;
+    const o = opts || {};
+    const jobs = [];
+    let failed = 0;
+
+    jobs.push(HSAPI.rpc('world_stats').then(w => {
+      if (w) S.world = Object.assign(emptyWorld(), w);
+    }));
+
+    jobs.push(HSAPI.select('public_stones',
+      'select=' + HSAPI.PUBLIC_COLS + '&order=stone_no.desc&limit=' + (o.limit || 200)
+    ).then(rows => {
+      const list = (rows || []).map(mapStone).filter(Boolean).sort((a, b) => a.n - b.n);
+      S.stones = register(list);
+      hydrateMine();
+    }));
+
+    jobs.push(HSAPI.select('floor_milestones', 'select=floor_no,stone_no,reached_at&order=floor_no.desc&limit=200')
+      .then(rows => { S.milestones = (rows || []).map(r => ({ floor: Number(r.floor_no), n: Number(r.stone_no), ts: Date.parse(r.reached_at) })); }));
+
+    jobs.push(HSAPI.select('public_stones', 'select=' + HSAPI.PUBLIC_COLS + '&order=stone_no.asc&limit=1')
+      .then(rows => { S.firstStone = rows && rows.length ? register([mapStone(rows[0])])[0] : null; }));
+
+    jobs.push(fetchMyStones());
+
+    jobs.push(Promise.all(HILLS.map(h =>
+      HSAPI.count('public_stones', 'hill=eq.' + h.key).then(n => { S.hillCounts[h.key] = n; })
+    )));
+
+    const results = await Promise.all(jobs.map(p => p.then(() => true).catch(() => { failed++; return false; })));
+    void results;
+    S.loaded = true;
+    setNet(failed === 0);
+    S.stones.forEach(st => { if (S.myIds[st.id]) st.mine = true; });
+    refreshing = false;
+    if (view.screen === 'plaza' || view.screen === 'hills' || view.screen === 'me' || view.screen === 'history') {
+      if (view.screen === 'plaza') renderPlaza();
+      if (view.screen === 'hills') renderHills();
+      if (view.screen === 'me') renderMe();
+      if (view.screen === 'history') renderHistory();
+    }
+  }
+
+  async function fetchMyStones() {
+    const h = await recoveryHash(S.code);
+    const res = await HSAPI.rpc('get_my_stones', { p_recovery_hash: h });
+    if (!res || res.ok !== true) return;
+    const list = (res.stones || []).map(mapStone).filter(Boolean).map(st => Object.assign(st, { mine: true }));
+    list.sort((a, b) => a.n - b.n);
+    S.mine = list;
+    S.myIds = {};
+    list.forEach(m => { S.myIds[m.id] = 1; S.byId[m.id] = m; });
+    hydrateMine();
+    save();
+  }
+
+  /* a private stone reaches us with words=null from the public view;
+     for our own stones, put the words back from the local copy */
+  function hydrateMine() {
+    S.stones.forEach(st => {
+      if (!S.myIds[st.id]) return;
+      const own = S.mine.find(m => m.id === st.id);
+      if (own) { st.mine = true; if (!st.words) st.words = own.words; st.private = own.private; }
+    });
+  }
 
   /* ================= toast / confirm ================= */
   function toast(msg, ms) {
@@ -525,7 +644,8 @@
       btn.className = 'stone' + (st.mine ? ' is-mine' : '') + (lastPlaced && st.id === lastPlaced.id ? ' is-new' : '');
       btn.dataset.id = st.id;
       btn.style.cssText = '--w:' + L.w.toFixed(1) + 'px;--x:' + x.toFixed(1) + 'px;--r:' + rot.toFixed(1) + 'deg;--sy:' + L.sy.toFixed(3) + ';bottom:' + L.y.toFixed(1) + 'px;z-index:' + (i + 2);
-      btn.setAttribute('aria-label', hillName(st.hill) + ' ' + stoneName(st.stone) + ' · ' + st.words.join(' · '));
+      btn.setAttribute('aria-label', hillName(st.hill) + ' ' + stoneName(st.stone) + ' · ' +
+        (st.words && st.words.length ? wordsText(st.words) : t('sheet.hidden')));
       btn.innerHTML = '<img class="stone__side" src="' + stoneImg(st) + '" alt=""><img class="stone__top" src="' + stoneImg(st) + '" alt="">';
       el.appendChild(btn);
     });
@@ -591,6 +711,8 @@
     const stones = all();
     const latest = stones[stones.length - 1];
     paintCairn($('#cairn'), stones, { limit: 13 });
+    const cairnEmpty = $('#cairnEmpty');
+    if (cairnEmpty) cairnEmpty.hidden = stones.length > 0 || total() > 0;
 
     // live note + today count
     const today = dayKey(Date.now());
@@ -601,7 +723,9 @@
     $('#noteRight').innerHTML = todayStones.length
       ? '<i>●</i>' + t('count.today', { n: nf(todayStones.length) })
       : '';
-    $('#liveNote').textContent = todayStones.length ? t('count.today', { n: nf(todayStones.length) }) : t('count.live');
+    $('#liveNote').textContent = todayStones.length
+      ? t('count.today', { n: nf(todayStones.length) })
+      : (total() ? t('count.quiet') : t('count.first'));
     $('#stageUnder').textContent = stones.length ? t('hero.stageHint') : t('hero.stageFirst');
 
     renderFound();
@@ -617,8 +741,8 @@
     const today = dayKey(Date.now());
     HILLS.forEach(h => {
       const todays = stones.filter(s => s.hill === h.key && dayKey(s.ts) === today).length;
-      const totalHill = stones.filter(s => s.hill === h.key).length;
-      const pct = Math.min(100, Math.round(todays / 40 * 100));
+      const totalHill = S.hillCounts[h.key] || 0;
+      const pct = todays > 0 ? Math.min(100, Math.round(todays / 40 * 100)) : 0;
       const b = document.createElement('button');
       b.className = 'hill-card';
       b.style.setProperty('--ac', h.color);
@@ -629,9 +753,9 @@
           '<span class="hill-card__top"><svg class="hill-card__ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/></svg><span class="hill-card__en">' + hillTag(h.key) + '</span></span>' +
           '<span class="hill-card__name">' + hillName(h.key) + '</span>' +
           '<span class="hill-card__copy">' + hillCopy(h.key) + '</span>' +
-          '<span class="hill-card__foot"><span class="hill-card__bar"><i style="width:' + pct + '%"></i></span><span class="hill-card__today">' + t('hill.today', { n: todays }) + '<i class="hill-total">' + t('hill.total', { n: nf(totalHill) }) + '</i></span></span>' +
+          '<span class="hill-card__foot"><span class="hill-card__bar"><i style="width:' + pct + '%"></i></span><span class="hill-card__today">' + t('hill.today', { n: nf(todays) }) + '<i class="hill-total">' + t('hill.total', { n: nf(totalHill) }) + '</i></span></span>' +
         '</span>';
-      b.onclick = () => { S.settings.hill = h.key; S.settings.sky = S.settings.sky; save(); place.stone = h.stones[0]; place.hillKey = h.key; go('place'); };
+      b.onclick = () => { S.settings.hill = h.key; save(); place.stone = h.stones[0]; place.hillKey = h.key; go('place'); };
       wrap.appendChild(b);
     });
   }
@@ -639,23 +763,37 @@
   function renderFound() {
     const stones = all();
     const today = dayKey(Date.now());
-    let pool = stones.filter(s => dayKey(s.ts) === today && s.pub !== false);
+    let pool = stones.filter(s => dayKey(s.ts) === today);
     if (pool.length < 2) pool = stones.slice(-30);
     founded.list = pool;
     founded.i = Math.min(founded.i, Math.max(0, pool.length - 1));
     const st = pool[founded.i];
-    if (!st) return;
-    $('#foundWords').textContent = st.pub === false ? t('sheet.hidden') : st.words.join(' · ');
+    if (!st) {
+      $('#foundWords').textContent = t('empty.found');
+      $('#foundMeta').textContent = '';
+      $('#foundMark').disabled = true;
+      $('#foundNext').disabled = true;
+      $('#found').classList.add('is-empty');
+      return;
+    }
+    $('#found').classList.remove('is-empty');
+    const masked = st.private && !st.mine;
+    $('#foundWords').textContent = masked ? t('sheet.hidden') : wordsText(st.words);
     $('#foundMeta').textContent = hillName(st.hill) + ' · ' + stoneName(st.stone) + ' · No. ' + nf(st.n);
-    $('#found').onclick = null;
+    $('#foundMark').disabled = masked;
+    $('#foundNext').disabled = pool.length < 2;
   }
   $('#foundNext') && ($('#foundNext').onclick = () => {
     founded.i = (founded.i + 1) % Math.max(1, founded.list.length);
     renderFound();
   });
+  $('#foundMark') && ($('#foundMark').onclick = () => {
+    const st = founded.list[founded.i];
+    if (st) openStone(st.id);
+  });
   $('#found') && ($('#found').onclick = (e) => {
-    if (e.target.closest('#foundNext')) return;
-    if (e.target.closest('#foundMark') || e.target.closest('.found__words')) {
+    if (e.target.closest('#foundNext') || e.target.closest('#foundMark')) return;
+    if (e.target.closest('.found__words')) {
       const st = founded.list[founded.i];
       if (st) openStone(st.id);
     }
@@ -664,7 +802,13 @@
   function renderStream() {
     const track = $('#streamTrack');
     const stones = all().slice(-26).reverse();
-    const item = st => '<span class="stream__item"><b>' + (st.pub === false ? t('sheet.hidden') : st.words.join(' · ')) + '</b><span>' + st.city + ' · ' + timeAgo(st.ts) + '</span></span>';
+    if (!stones.length) {
+      track.classList.add('stream__track--calm');
+      track.innerHTML = '<span class="stream__item"><b>' + t('empty.stream') + '</b></span>';
+      return;
+    }
+    track.classList.remove('stream__track--calm');
+    const item = st => '<span class="stream__item"><b>' + (st.private && !st.mine ? t('sheet.hidden') : wordsText(st.words)) + '</b><span>' + t('city.world') + ' · ' + timeAgo(st.ts) + '</span></span>';
     const html = stones.map(item).join('');
     track.innerHTML = html + html;
   }
@@ -673,18 +817,18 @@
   function renderHills() {
     const wrap = $('#hillGrid');
     Alt.setBase(.4);
-    if (wrap.childElementCount) return;
     const stones = all();
+    wrap.innerHTML = '';
     HILLS.forEach(h => {
       const col = document.createElement('article');
       col.className = 'hill-col';
       col.style.setProperty('--ac', h.color);
-      const count = stones.filter(s => s.hill === h.key).length;
-      const last = stones.filter(s => s.hill === h.key).slice(-1)[0];
+      const count = S.hillCounts[h.key] || 0;
       col.innerHTML =
         '<div class="hill-col__scene">' +
           '<div class="bg" style="background-image:url(' + hillBgOf(h) + ');background-position:' + (BG_POS[h.bg] || '50% 50%') + ';filter:' + (HILL_GRADE[h.key] || '') + ' ' + (h.key === 'empty' ? 'brightness(.9)' : '') + '"></div>' +
           '<div class="cairn" data-hill-preview="' + h.key + '"></div>' +
+          '<span class="hill-col__empty" data-hill-empty="' + h.key + '" hidden>' + t('empty.hill') + '</span>' +
         '</div>' +
         '<div class="hill-col__info">' +
           '<div class="hill-col__name"><h2>' + hillName(h.key) + '</h2><span>' + hillTag(h.key) + '</span></div>' +
@@ -707,8 +851,9 @@
         const el = wrap.querySelector('[data-hill-preview="' + h.key + '"]');
         if (!el) return;
         const own = stones.filter(s => s.hill === h.key).slice(-8);
-        const fake = own.length ? own : stones.slice(-8);
-        paintCairn(el, fake, { limit: 8 });
+        const hint = wrap.querySelector('[data-hill-empty="' + h.key + '"]');
+        if (hint) hint.hidden = own.length > 0 || (S.hillCounts[h.key] || 0) > 0;
+        paintCairn(el, own, { limit: 8 });
       });
     });
   }
@@ -740,9 +885,9 @@
     }
     syncStoneGrid();
     place.stone = place.stone || h.stones[0];
-    applyPlaceDefaults();
     renderPreview();
     renderBalance();
+    applyPlaceDefaults();
     validatePlace();
   }
   function syncStoneGrid() {
@@ -768,8 +913,13 @@
     }
   }
   function applyPlaceDefaults() {
-    // prototype mode: no daily cap, so the tower can be tried again and again
-    $('#btnPlace').dataset.blocked = '';
+    const btn = $('#btnPlace');
+    const blocked = btn.dataset.blocked === '1';
+    btn.classList.toggle('is-sending', !!place.sending);
+    const label = btn.querySelector('span');
+    if (label) label.textContent = place.sending ? t('place.sending') : t('place.submit');
+    if (!place.sending && !blocked) btn.removeAttribute('aria-busy');
+    if (place.sending) btn.setAttribute('aria-busy', 'true');
   }
 
   /* --- words --- */
@@ -822,7 +972,7 @@
     const btn = $('#btnPlace');
     if (c.ok) { msg.textContent = t('place.msgOk'); msg.className = 'field-msg ok'; }
     else { msg.textContent = c.msg || ''; msg.className = 'field-msg'; }
-    const blocked = $('#btnPlace').dataset.blocked === '1';
+    const blocked = $('#btnPlace').dataset.blocked === '1' || place.sending;
     btn.disabled = !c.ok || blocked;
     return c.ok;
   }
@@ -877,29 +1027,71 @@
     if (!validatePlace()) return;
     commitStone();
   };
-  function commitStone(demoOverride) {
+  async function commitStone() {
+    if (place.sending) return;
     const words = readWords();
-    const now = Date.now();
-    const st = {
-      id: 'm' + now,
-      ts: now,
-      hill: place.hillKey || S.settings.hill,
-      stone: place.stone,
-      words: words,
-      lang: window.I18N.lang,
-      city: t('city.device'),
-      mine: true,
-      pub: place.pub,
-      lean: place.score != null ? (place.marker - 50) / 50 : 0,
-      marks: { flower: 0, coin: 0, water: 0 },
-      demoOverride: !!demoOverride
-    };
-    S.mine.push(st);
-    S.mine.sort((a, b) => a.ts - b.ts);
-    S.mine.forEach((m, i) => { m.n = DEMO_COUNT + i + 1; });
-    save();
-    lastPlaced = st;
-    openCeremony(st);
+    if (!words.length) return;
+    const raw = place.mode === 'line' ? words[0] : words.join(' · ');
+    place.sending = true;
+    applyPlaceDefaults();
+    $('#limitNote').hidden = true;
+    validatePlace();
+    try {
+      const hash = await recoveryHash(S.code);
+      const res = await HSAPI.rpc('place_stone', {
+        p_hill: place.hillKey || S.settings.hill,
+        p_stone_type: place.stone,
+        p_words: raw,
+        p_privacy: place.pub ? 'public' : 'private',
+        p_author_fp: S.fp,
+        p_recovery_hash: hash
+      });
+      if (!res || res.ok !== true) { handlePlaceError(res); return; }
+      const st = mapStone(res.stone);
+      st.mine = true;
+      st.words = wordsFromRaw(res.stone.words) || words;
+      S.mine.push(st);
+      S.mine.sort((a, b) => a.n - b.n);
+      S.myIds[st.id] = 1;
+      S.byId[st.id] = st;
+      S.stones.push(st);
+      S.world.total = Number(res.world.total);
+      S.world.floors = Number(res.world.floors);
+      S.world.next_floor_at = (Math.floor(S.world.total / 1000) + 1) * 1000;
+      S.hillCounts[st.hill] = (S.hillCounts[st.hill] || 0) + 1;
+      if (!S.firstStone) S.firstStone = st;
+      save();
+      lastPlaced = st;
+      pendingFloor = Number(res.world.stones_to_next_floor) === 0 ? Math.round(S.world.total / 1000) : null;
+      openCeremony(st);
+    } catch (e) {
+      toast(t('net.fail'));
+    } finally {
+      place.sending = false;
+      applyPlaceDefaults();
+      validatePlace();
+    }
+  }
+
+  function handlePlaceError(res) {
+    const code = res && res.code;
+    if (code === 'already_today') {
+      const when = res.next_utc_midnight ? new Date(res.next_utc_midnight) : null;
+      const note = $('#limitNote');
+      note.innerHTML = t('limit.already', { t: when ? fmtDate(when.getTime(), true) : '' });
+      note.hidden = false;
+      $('#btnPlace').dataset.blocked = '1';
+      validatePlace();
+      return;
+    }
+    const map = { words_email: 'chk.email', words_rrn: 'chk.rrn', words_phone: 'chk.phone', words_url: 'chk.url', empty_words: 'chk.empty', words_too_long: 'place.tooLong' };
+    if (map[code]) {
+      const el = $('#fieldMsg');
+      el.textContent = t(map[code]);
+      el.className = 'field-msg';
+      return;
+    }
+    toast(t('place.fail'));
   }
 
   /* ================= 08 ceremony ================= */
@@ -919,7 +1111,7 @@
 
     const img = $('#fallStone');
     img.src = stoneImg(st);
-    img.alt = STONE_MAP[st.stone].name;
+    img.alt = stoneName(st.stone);
     if (slot) {
       img.style.setProperty('--w', slot.w.toFixed(1) + 'px');
       img.style.setProperty('--r', ((rndOf(st.id, 'r') - .5) * 15 + (st.lean || 0) * 8).toFixed(1) + 'deg');
@@ -931,7 +1123,7 @@
 
     const h = hillOf(st);
     $('#cerSide').innerHTML = t('cer.side', { h: hillName(st.hill) });
-    $('#cerWords').innerHTML = (st.pub === false ? t('sheet.hidden') : st.words.join('<br>'));
+    $('#cerWords').innerHTML = (st.words && st.words.length ? st.words.join('<br>') : t('sheet.hidden'));
     $('#cerMeta').textContent = 'No. ' + nf(st.n) + ' · ' + stoneName(st.stone) + ' · ' + new Date(st.ts).toTimeString().slice(0, 5);
     $('#cerLive').textContent = t('cer.aria', { n: st.n });
 
@@ -986,22 +1178,79 @@
     go('plaza');
     setTimeout(() => { lastPlaced = null; }, 2600);
     toast(t('cer.toast', { n: nf((lastPlaced && lastPlaced.n) || 0) }));
+    const pf = pendingFloor;
+    pendingFloor = null;
+    if (pf) setTimeout(() => celebrateFloor(pf), 600);
+    refresh();
+  }
+
+  /* ================= floors =================
+     A floor closes on every 1,000th stone. The tower tells the people
+     who were away how much it grew while they were gone. */
+  function seenFloor() {
+    try { return Number(localStorage.getItem(SEEN_KEY) || 0) || 0; } catch (e) { return 0; }
+  }
+  function setSeenFloor(n) {
+    try { localStorage.setItem(SEEN_KEY, String(n)); } catch (e) { /* private mode */ }
+  }
+  function floorTier(f) {
+    if (f === 1) return 'first';
+    if (f >= 100) return 'hundred';
+    if (f >= 25) return 'high';
+    if (f >= 10) return 'ten';
+    return 'small';
+  }
+  function floorCopy(f) {
+    const tier = floorTier(f);
+    return { title: t('floor.' + tier + '.title', { n: nf(f) }), sub: t('floor.' + tier + '.sub', { n: nf(f) }) };
+  }
+  function celebrateFloor(f) {
+    const wrap = $('#floorToast');
+    if (!wrap) return;
+    const c = floorCopy(f);
+    $('#floorToastTitle').textContent = c.title;
+    $('#floorToastSub').textContent = c.sub;
+    wrap.hidden = false;
+    wrap.classList.remove('is-out');
+    void wrap.offsetWidth;
+    wrap.classList.add('is-live');
+    setTimeout(() => { wrap.classList.add('is-out'); }, 5200);
+    setTimeout(() => { wrap.hidden = true; wrap.classList.remove('is-live', 'is-out'); }, 6200);
+  }
+  function checkMilestones() {
+    const done = S.milestones.length ? Math.max.apply(null, S.milestones.map(m => m.floor)) : 0;
+    const seen = seenFloor();
+    if (done > seen) {
+      // a first-time reader has nothing to "come back" to; just remember where the tower is
+      if (seen > 0) showFloorCard(S.milestones.filter(m => m.floor > seen).sort((a, b) => a.floor - b.floor));
+      setSeenFloor(done);
+    }
+  }
+  function showFloorCard(list) {
+    const wrap = $('#floorCard');
+    if (!wrap || !list.length) return;
+    $('#floorCardTitle').textContent = t('floor.card.title');
+    $('#floorCardSub').textContent = t('floor.card.sub', { list: list.map(m => t('hist.floor', { n: m.floor })).join(' · ') });
+    const last = list[list.length - 1];
+    const c = floorCopy(last.floor);
+    $('#floorCardLine').textContent = c.sub;
+    wrap.hidden = false;
   }
 
   /* ================= 04 sheet ================= */
   function openStone(id) {
-    const st = all().find(x => x.id === id);
+    const st = stoneById(id);
     if (!st) return;
     stoneTap();
     current = st;
-    const h = hillOf(st), sm = STONE_MAP[st.stone];
-    const mine = !!st.mine;
-    const hiddenWords = !mine && st.pub === false;
+    const mine = !!st.mine || !!S.myIds[st.id];
+    st.mine = mine;
+    const hiddenWords = st.private && !mine;
     $('#sheetImg').src = stoneImg(st);
     $('#sheetImg').alt = stoneName(st.stone);
     const m = marksOf(st);
     $('#sheetCrumb').textContent = hillName(st.hill) + ' · ' + stoneTag(st.stone) + ' · No. ' + nf(st.n);
-    $('#sheetWords').textContent = hiddenWords ? t('sheet.hidden') : st.words.join(' · ');
+    $('#sheetWords').textContent = hiddenWords ? t('sheet.hidden') : wordsText(st.words);
     $('#sheetHillEn').textContent = stoneTag(st.stone) + ' · ' + hillTag(st.hill);
     $('#sheetTrans').textContent = hillMotto(st.hill);
     $('#metaHill').textContent = hillName(st.hill);
@@ -1009,17 +1258,18 @@
     $('#metaWhen').textContent = fmtDate(st.ts, true);
     $('#metaNo').textContent = 'No. ' + nf(st.n);
     $('#sheetWho').textContent = mine ? t('sheet.mine') : t('sheet.someone');
-    $('#sheetPlaced').textContent = t('sheet.placed', { t: fmtDate(st.ts, true) + ' · ' + st.city });
-    $('#sheetEngrave').textContent = hiddenWords ? '' : st.words.join(' · ');
+    $('#sheetPlaced').textContent = t('sheet.placed', { t: fmtDate(st.ts, true) + ' · ' + (mine ? t('city.device') : t('city.world')) });
+    $('#sheetEngrave').textContent = hiddenWords ? '' : wordsText(st.words);
     $('#cntFlower').textContent = nf(m.flower);
     $('#cntCoin').textContent = nf(m.coin);
     $('#cntWater').textContent = nf(m.water);
     $('#fxLayer').innerHTML = '';
     $('#mineBox').hidden = !mine;
     if (mine) {
-      $('#mineBadge').textContent = st.pub === false ? t('badge.private') : t('badge.public');
-      $('#mineBadge').className = 'badge' + (st.pub === false ? ' badge--private' : '');
+      $('#mineBadge').textContent = st.private ? t('badge.private') : t('badge.public');
+      $('#mineBadge').className = 'badge' + (st.private ? ' badge--private' : '');
     }
+    $('#reportBtn').disabled = !!mine;
     updateOfferState();
     $('#sheetWrap').hidden = false;
     document.body.classList.add('lock');
@@ -1039,31 +1289,51 @@
 
   function givenToday(st, type) {
     const g = S.given[st.id];
-    return !!(g && g[type] && g[type].l === dayKey(Date.now()));
+    return !!(g && g[type] === utcDayKey(Date.now()));
   }
   function updateOfferState() {
     if (!current) return;
     $$('.offer').forEach(b => {
-      const t = b.dataset.offer;
-      b.disabled = givenToday(current, t);
+      b.disabled = givenToday(current, b.dataset.offer);
     });
   }
-  $$('.offer').forEach(b => b.onclick = () => {
+  $$('.offer').forEach(b => b.onclick = async () => {
     if (!current) return;
-    const t2 = b.dataset.offer;
-    if (givenToday(current, t2)) { toast(t('sheet.already')); return; }
-    const g = S.given[current.id] || (S.given[current.id] = {});
-    g[t2] = g[t2] || { n: 0, l: null };
-    g[t2].n++; g[t2].l = dayKey(Date.now());
-    save();
-    const m = marksOf(current);
-    $('#cntFlower').textContent = nf(m.flower);
-    $('#cntCoin').textContent = nf(m.coin);
-    $('#cntWater').textContent = nf(m.water);
-    spawnFx(t2);
-    offeringChime();
-    updateOfferState();
-    toast(t2 === 'flower' ? t('sheet.flowerDone') : t2 === 'coin' ? t('sheet.coinDone') : t('sheet.waterDone'));
+    const kind = b.dataset.offer;
+    if (givenToday(current, kind)) { toast(t('sheet.already')); return; }
+    b.disabled = true;
+    try {
+      const res = await HSAPI.rpc('leave_offering', {
+        p_stone_no: current.n, p_actor_fp: S.fp, p_kind: kind
+      });
+      if (res && res.ok && res.counts) {
+        current.marks = { flower: Number(res.counts.flower), coin: Number(res.counts.coin), water: Number(res.counts.water) };
+        S.given[current.id] = S.given[current.id] || {};
+        S.given[current.id][kind] = utcDayKey(Date.now());
+        save();
+        const m = marksOf(current);
+        $('#cntFlower').textContent = nf(m.flower);
+        $('#cntCoin').textContent = nf(m.coin);
+        $('#cntWater').textContent = nf(m.water);
+        spawnFx(kind);
+        offeringChime();
+        toast(kind === 'flower' ? t('sheet.flowerDone') : kind === 'coin' ? t('sheet.coinDone') : t('sheet.waterDone'));
+      } else if (res && res.code === 'already_today') {
+        S.given[current.id] = S.given[current.id] || {};
+        S.given[current.id][kind] = utcDayKey(Date.now());
+        if (res.counts) {
+          current.marks = { flower: Number(res.counts.flower), coin: Number(res.counts.coin), water: Number(res.counts.water) };
+        }
+        save();
+        toast(t('sheet.already'));
+      } else {
+        toast(t('offer.fail'));
+      }
+    } catch (e) {
+      toast(t('net.fail'));
+    } finally {
+      updateOfferState();
+    }
   });
   function spawnFx(type) {
     const layer = $('#fxLayer');
@@ -1082,22 +1352,22 @@
     setTimeout(() => { if (layer) layer.innerHTML = ''; }, 1800);
   }
   $('#reportBtn').onclick = async () => {
-    if (!current) return;
+    if (!current || current.mine) return;
     const ok = await confirmBox(t('sheet.reportConfirm'), t('sheet.report'));
     if (!ok) return;
-    toast(t('sheet.reportDone'));
-    const g = S.given[current.id] || (S.given[current.id] = {});
-    g.reported = 1; save();
-  };
-  $('#togglePub').onclick = () => {
-    if (!current || !current.mine) return;
-    current.pub = current.pub === false ? true : false;
-    save();
-    $('#mineBadge').textContent = current.pub === false ? t('badge.private') : t('badge.public');
-    $('#mineBadge').className = 'badge' + (current.pub === false ? ' badge--private' : '');
-    if ($('#sheetCrumb')) $('#sheetWords').textContent = current.words.join(' · ');
-    toast(current.pub === false ? t('sheet.nowPrivate') : t('sheet.nowPublic'));
-    renderMe();
+    try {
+      const res = await HSAPI.rpc('file_report', { p_stone_no: current.n, p_reason: 'other', p_reporter_fp: S.fp });
+      if (res && res.ok) {
+        toast(t('sheet.reportDone'));
+        S.given[current.id] = S.given[current.id] || {};
+        S.given[current.id].reported = 1;
+        save();
+      } else {
+        toast(t('net.fail'));
+      }
+    } catch (e) {
+      toast(t('net.fail'));
+    }
   };
 
   /* ================= 05 my space ================= */
@@ -1117,7 +1387,7 @@
     $('#totalStones').textContent = nf(total());
     $('#meMeta').innerHTML = t('me.meta', { n: nf(total()) });
     const mine = S.mine;
-    const pub = mine.filter(m => m.pub !== false).length;
+    const pub = mine.filter(m => !m.private).length;
     $('#statStreak').textContent = streakDays();
     $('#statStreakSub').textContent = streakDays() ? t('me.streakN') : t('me.streak0');
     $('#statMine').textContent = mine.length;
@@ -1171,8 +1441,8 @@
   function renderMeRows() {
     const wrap = $('#meRows');
     let list = S.mine.slice().sort((a, b) => b.ts - a.ts);
-    if (view.filter === '1') list = list.filter(m => m.pub !== false);
-    if (view.filter === '0') list = list.filter(m => m.pub === false);
+    if (view.filter === '1') list = list.filter(m => !m.private);
+    if (view.filter === '0') list = list.filter(m => m.private);
     if (view.day) list = list.filter(m => dayKey(m.ts) === view.day);
     $('#listCount').textContent = S.mine.length;
     if (!list.length) {
@@ -1190,9 +1460,9 @@
       const mk = marksOf(m);
       html += '<button class="me-row" data-open="' + m.id + '">' +
         '<span class="me-row__img"><img src="' + stoneImg(m) + '" alt=""></span>' +
-        '<span class="me-row__mid"><span class="me-row__words">' + (m.pub === false ? '🔒 ' : '') + m.words.join(' · ') + '</span>' +
+        '<span class="me-row__mid"><span class="me-row__words">' + (m.private ? '🔒 ' : '') + wordsText(m.words) + '</span>' +
         '<span class="me-row__meta">' + hillName(m.hill) + ' · ' + stoneName(m.stone) + ' · No. ' + nf(m.n) + ' · ' + new Date(m.ts).toTimeString().slice(0, 5) + '</span></span>' +
-        '<span class="me-row__right"><span class="badge' + (m.pub === false ? ' badge--private' : '') + '">' + (m.pub === false ? t('badge.mineShort') : t('badge.pubShort')) + '</span>' +
+        '<span class="me-row__right"><span class="badge' + (m.private ? ' badge--private' : '') + '">' + (m.private ? t('badge.mineShort') : t('badge.pubShort')) + '</span>' +
         '<span class="me-row__marks">✿ ' + (mk.flower) + ' · ◉ ' + (mk.coin) + ' · ◌ ' + (mk.water) + '</span></span></button>';
     });
     wrap.innerHTML = html;
@@ -1252,12 +1522,19 @@
       if (data.app !== 'hushstone' || !Array.isArray(data.stones)) throw new Error('bad');
       const ok = await confirmBox(t('me.importConfirm', { n: data.stones.length, m: S.mine.length }), t('me.import'));
       if (!ok) return;
-      S.mine = data.stones.map(x => Object.assign({}, x, { mine: true }));
       S.given = data.given || {};
-      S.code = data.code || S.code;
-      S.mine.sort((a, b) => a.ts - b.ts);
-      S.mine.forEach((m, i) => m.n = DEMO_COUNT + i + 1);
-      save(); renderMe(); toast(t('me.imported', { n: S.mine.length }));
+      if (data.code) {
+        S.code = data.code;
+      } else {
+        S.mine = data.stones.map(x => Object.assign({}, mapStone(x), { mine: true })).filter(Boolean);
+        S.mine.forEach(m => { S.myIds[m.id] = 1; S.byId[m.id] = m; });
+      }
+      save();
+      try {
+        if (data.code) await fetchMyStones();
+      } catch (err) { /* stays on the cached copy */ }
+      renderMe();
+      toast(t('me.imported', { n: S.mine.length }));
     } catch (err) {
       toast(t('me.importBad'));
     } finally {
@@ -1269,51 +1546,67 @@
   function renderHistory() {
     applyHillWorld(S.settings.hill);
     applySky();
-    const stones = all();
-    const T = stones.length;
-    const floors = Math.max(1, Math.ceil(T / 1000));
-    view.floor = Math.min(view.floor || floors, floors);
+    const T = total();
+    const F = floors();
+    view.floor = Math.max(1, Math.min(view.floor || F, F));
     $('#histTotal').textContent = nf(T);
-    $('#unifiedFloor').textContent = floors + 'F';
+    $('#unifiedFloor').textContent = F + 'F';
     $('#totalStones').textContent = nf(T);
-    $('#histTitle').innerHTML = t('hist.title', { w: window.I18N.numeral(floors) });
-    $('#histSub').innerHTML = t('hist.sub', { n: floors });
+    $('#histTitle').innerHTML = F === 1
+      ? t('hist.titleOne', { w: window.I18N.numeral(F) })
+      : t('hist.title', { w: window.I18N.numeral(F) });
+    $('#histSub').innerHTML = t('hist.sub', { n: F });
 
-    Alt.setBase(floorAltitude(view.floor, floors));
-    renderGrowth(stones);
-    renderMilestones(stones, floors);
-    renderStrata(stones, floors);
-    renderArchive(stones, floors);
+    Alt.setBase(floorAltitude(view.floor, F));
+    renderGrowth();
+    renderMilestones(F);
+    renderStrata(F);
+    renderArchive(T, F);
   }
 
-  function renderGrowth(stones) {
-    const first = stones[0], last = stones[stones.length - 1];
-    if (!first) return;
-    const start = new Date(first.ts), end = new Date(last.ts);
+  function growthPoints() {
+    const T = total();
     const pts = [];
-    let cursor = new Date(start.getFullYear(), start.getMonth(), 1);
-    let count = 0, idx = 0;
-    while (cursor <= end && pts.length < 60) {
-      const mEnd = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1).getTime();
-      while (idx < stones.length && stones[idx].ts < mEnd) { count++; idx++; }
-      pts.push({ t: cursor.getTime(), v: count });
-      cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+    const first = S.firstStone || S.stones[0];
+    if (first) pts.push({ t: first.ts - 3600000, v: 0 }, { t: first.ts, v: 1 });
+    S.milestones.slice().sort((a, b) => a.ts - b.ts).forEach(m => {
+      if (m.n <= T) pts.push({ t: m.ts, v: m.n });
+    });
+    const byMonth = {};
+    S.stones.forEach(s => {
+      const d = new Date(s.ts);
+      const k = d.getFullYear() + '-' + d.getMonth();
+      if (!byMonth[k] || s.n > byMonth[k].v) byMonth[k] = { t: s.ts, v: s.n };
+    });
+    Object.keys(byMonth).forEach(k => pts.push(byMonth[k]));
+    if (T > 0) pts.push({ t: Date.now(), v: T });
+    pts.sort((a, b) => a.t - b.t);
+    return pts.filter((p, i) => i === 0 || p.v >= pts[i - 1].v);
+  }
+
+  function renderGrowth() {
+    const box = $('#growthChart');
+    const T = total();
+    const pts = growthPoints();
+    if (T === 0 || pts.length < 2) {
+      box.innerHTML = '<div class="chart-empty"><b>' + t('empty.history') + '</b><span>' + t('empty.historySub') + '</span></div>';
+      return;
     }
-    if (!pts.length || pts[pts.length - 1].v < stones.length) pts.push({ t: end.getTime(), v: stones.length });
     const X0 = 8, X1 = 106, H = 100;
-    const maxV = Math.max(1000, stones.length);
-    const x = t => X0 + (t - pts[0].t) / Math.max(1, (pts[pts.length - 1].t - pts[0].t)) * (X1 - X0);
+    const maxV = Math.max(10, T);
+    const t0 = pts[0].t, t1 = Math.max(pts[pts.length - 1].t, t0 + 1);
+    const x = t => X0 + (t - t0) / (t1 - t0) * (X1 - X0);
     const y = v => H - (v / maxV) * H;
     let d = 'M' + X0 + ',' + H + ' L' + pts.map(p => x(p.t).toFixed(2) + ',' + y(p.v).toFixed(2)).join(' L');
     d += ' L' + X1 + ',' + H + ' Z';
     let lines = '', labels = '';
-    const step = maxV > 4000 ? 2000 : 1000;
-    for (let v = step; v <= maxV; v += step) {
+    [0.25, 0.5, 0.75, 1].forEach(f => {
+      const v = maxV * f;
       lines += '<line x1="' + X0 + '" x2="' + X1 + '" y1="' + y(v).toFixed(2) + '" y2="' + y(v).toFixed(2) + '" stroke="rgba(242,234,217,.10)" stroke-width=".4" stroke-dasharray="1.6 1.6"/>';
-      labels += '<span style="bottom:' + ((v / maxV) * 100).toFixed(1) + '%">' + (v / 1000) + 'F</span>';
-    }
+      labels += '<span style="bottom:' + ((v / maxV) * 100).toFixed(1) + '%">' + nf(Math.round(v)) + '</span>';
+    });
     const lastP = pts[pts.length - 1];
-    $('#growthChart').innerHTML =
+    box.innerHTML =
       '<svg viewBox="0 0 108 104" preserveAspectRatio="none" role="img" aria-label="' + t('hist.growthAria') + '">' +
       '<defs><linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9a464" stop-opacity=".42"/><stop offset="1" stop-color="#c9a464" stop-opacity="0"/></linearGradient></defs>' +
       lines +
@@ -1323,26 +1616,34 @@
       '</svg><div class="growth__ylab">' + labels + '</div>';
   }
 
-  function renderMilestones(stones, floors) {
+  function renderMilestones(F) {
     const ms = [];
-    ms.push({ n: 1, st: stones[0], label: t('hist.firstStone') });
-    for (let f = 2; f <= floors; f++) {
-      const st = stones[(f - 1) * 1000];
-      if (st) ms.push({ n: (f - 1) * 1000 + 1, st: st, label: t('hist.floorOpened', { n: f }) });
+    if (S.firstStone) ms.push({ n: 1, ts: S.firstStone.ts, stone: S.firstStone.stone, label: t('hist.firstStone') });
+    S.milestones.slice().sort((a, b) => a.floor - b.floor).forEach(m => {
+      ms.push({ n: m.n, ts: m.ts, stone: null, label: t('hist.floorOpened', { n: m.floor }) });
+    });
+    if (!ms.length) {
+      $('#milestones').innerHTML = '<p class="ms-empty">' + t('empty.milestone') + '</p>';
+      return;
     }
-    $('#milestones').innerHTML = ms.slice(0, 6).map(m =>
-      '<div class="ms"><b>' + nf(m.n) + '</b><span>' + fmtDate(m.st.ts) + '<br><em>' + m.label + '</em> · ' + stoneName(m.st.stone) + '</span></div>'
+    $('#milestones').innerHTML = ms.slice(-6).reverse().map(m =>
+      '<div class="ms"><b>' + nf(m.n) + '</b><span>' + fmtDate(m.ts) + '<br><em>' + m.label + '</em>' + (m.stone ? ' · ' + stoneName(m.stone) : '') + '</span></div>'
     ).join('');
   }
 
-  function renderStrata(stones, floors) {
+  function renderStrata(F) {
     const body = $('#strataBody');
+    const T = total();
+    if (T === 0) {
+      body.innerHTML = '<div class="strata-empty">' + t('empty.strata') + '</div>';
+      return;
+    }
     const segs = [];
-    for (let f = floors; f >= 1; f--) {
+    for (let f = F; f >= 1; f--) {
       const lo = (f - 1) * 1000 + 1;
-      const hi = Math.min(f * 1000, stones.length);
-      const count = stones.filter(s => s.n >= lo && s.n <= hi).length;
-      segs.push({ f: f, lo: lo, hi: hi, count: count, now: f === floors });
+      const hi = Math.min(f * 1000, T);
+      const count = f === F ? T - (F - 1) * 1000 : 1000;
+      segs.push({ f: f, lo: lo, hi: hi, count: count, now: f === F });
     }
     const heights = segs.map(s => Math.max(0.8, s.count));
     const totalH = heights.reduce((a, b) => a + b, 0);
@@ -1350,46 +1651,94 @@
     segs.forEach((s, i) => {
       const pct = Math.max(22, (heights[i] / totalH) * 100);
       col += '<div class="strata__seg strata__seg--' + ((s.f % 4) + 1) + (s.now ? ' strata__seg--now' : '') + '" style="flex:' + pct + '">' +
-        (s.now ? Math.round(s.count / 10) + '%' : '') + '</div>';
+        (s.now ? (s.count >= 50 ? Math.round(s.count / 10) + '%' : nf(s.count)) : '') + '</div>';
       labs += '<div class="strata__lab"><b>' + (s.now ? t('hist.floorNow', { n: s.f }) : t('hist.floor', { n: s.f })) + '</b><span>' + countOf(s.count) + ' · No. ' + nf(s.lo) + '–' + nf(s.hi) + '</span><i></i></div>';
     });
     body.innerHTML = '<div class="strata__col">' + col + '</div><div class="strata__labels">' + labs + '</div>';
   }
 
-  function renderArchive(stones, floors) {
+  let arcToken = 0, arcTimer = 0;
+  async function fetchArchive(qs) {
+    const my = ++arcToken;
+    try {
+      const rows = await HSAPI.select('public_stones', 'select=' + HSAPI.PUBLIC_COLS + '&' + qs + '&order=stone_no.asc&limit=1000');
+      if (my !== arcToken) return null;
+      return register((rows || []).map(mapStone).filter(Boolean)).sort((a, b) => a.n - b.n);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function renderArchive(T, F) {
     const slider = $('#floorRange');
     const mode = view.arcMode;
     $('#arcMode').querySelectorAll('button').forEach(b => b.classList.toggle('is-on', b.dataset.mode === mode));
     if (mode === 'floor') {
-      slider.min = 1; slider.max = floors; slider.value = view.floor;
-      const lo = (view.floor - 1) * 1000 + 1, hi = Math.min(view.floor * 1000, stones.length);
-      $('#sliderFloor').textContent = t('hist.floor', { n: view.floor });
-      $('#sliderRange').textContent = nf(lo) + ' – ' + nf(hi);
-      $('#arcNote').textContent = t('hist.arcNoteFloor');
+      $('#floorSlider').hidden = T === 0;
+      const f = view.floor;
+      const lo = (f - 1) * 1000 + 1, hi = Math.min(f * 1000, T);
+      slider.min = 1; slider.max = F; slider.value = f;
+      $('#sliderFloor').textContent = t('hist.floor', { n: f });
+      $('#sliderRange').textContent = T ? nf(lo) + ' – ' + nf(hi) : '—';
+      $('#arcNote').textContent = T ? t('hist.arcNoteFloor') : t('hist.arcNoteEmpty');
+      $('#floorSlider').hidden = T === 0;
       let ticks = '';
-      for (let i = 1; i <= floors; i++) ticks += '<i class="' + (i === view.floor ? 'is-on' : '') + '"></i>';
+      for (let i = 1; i <= F; i++) ticks += '<i class="' + (i === f ? 'is-on' : '') + '"></i>';
       $('#sliderTicks').innerHTML = ticks;
-      const pool = stones.filter(s => s.n >= lo && s.n <= hi);
+      const pool = S.stones.filter(s => s.n >= lo && s.n <= hi);
       renderArcCards(sample(pool, 12), true);
+      if (T > 0) {
+        clearTimeout(arcTimer);
+        arcTimer = setTimeout(() => {
+          if (view.screen !== 'history' || view.arcMode !== 'floor' || view.floor !== f) return;
+          fetchArchive('stone_no=gte.' + lo + '&stone_no=lte.' + hi).then(list => {
+            if (list && view.screen === 'history' && view.arcMode === 'floor' && view.floor === f) renderArcCards(sample(list, 12), true);
+          });
+        }, 180);
+      }
       return;
     }
     // date mode
-    const first = new Date(stones[0].ts);
+    if (T === 0) {
+      slider.min = 0; slider.max = 0; slider.value = 0;
+      $('#floorSlider').hidden = true;
+      $('#sliderFloor').textContent = '—';
+      $('#sliderRange').textContent = '—';
+      $('#arcNote').textContent = t('hist.arcNoteEmpty');
+      $('#sliderTicks').innerHTML = '';
+      renderArcCards([], false);
+      return;
+    }
+    const first = new Date((S.firstStone && S.firstStone.ts) || Date.now());
     const months = [];
     const c = new Date(first.getFullYear(), first.getMonth(), 1);
     const nowM = new Date();
     while (c <= nowM && months.length < 120) { months.push(new Date(c)); c.setMonth(c.getMonth() + 1); }
-    view.arcMonth = Math.min(view.arcMonth, months.length - 1);
+    view.arcMonth = Math.max(0, Math.min(view.arcMonth, months.length - 1));
     const m = months[view.arcMonth] || months[months.length - 1];
     const mStart = m.getTime(), mEnd = new Date(m.getFullYear(), m.getMonth() + 1, 1).getTime();
-    slider.min = 0; slider.max = months.length - 1; slider.value = view.arcMonth;
+    $('#floorSlider').hidden = false;
+    slider.min = 0; slider.max = Math.max(0, months.length - 1); slider.value = view.arcMonth;
     $('#sliderFloor').textContent = m.getFullYear() + '.' + String(m.getMonth() + 1).padStart(2, '0');
-    $('#sliderRange').textContent = countOf(stones.filter(s => s.ts >= mStart && s.ts < mEnd).length);
+    $('#sliderRange').textContent = countOf(S.stones.filter(s => s.ts >= mStart && s.ts < mEnd).length);
     $('#arcNote').textContent = t('hist.arcNoteDate');
     let ticks = ''; months.forEach((_, i) => ticks += '<i class="' + (i === view.arcMonth ? 'is-on' : '') + '"></i>');
     $('#sliderTicks').innerHTML = ticks;
-    renderArcCards(sample(stones.filter(s => s.ts >= mStart && s.ts < mEnd), 12), false);
+    renderArcCards(sample(S.stones.filter(s => s.ts >= mStart && s.ts < mEnd), 12), false);
+    const mi = view.arcMonth, mm = m.getFullYear(), mo = m.getMonth();
+    clearTimeout(arcTimer);
+    arcTimer = setTimeout(() => {
+      if (view.screen !== 'history' || view.arcMode !== 'date' || view.arcMonth !== mi) return;
+      const a = new Date(mm, mo, 1), b = new Date(mm, mo + 1, 1);
+      fetchArchive('created_at=gte.' + encodeURIComponent(a.toISOString()) + '&created_at=lt.' + encodeURIComponent(b.toISOString())).then(list => {
+        if (list && view.screen === 'history' && view.arcMode === 'date' && view.arcMonth === mi) {
+          $('#sliderRange').textContent = countOf(list.length);
+          renderArcCards(sample(list, 12), false);
+        }
+      });
+    }, 180);
   }
+
   function sample(arr, n) {
     if (arr.length <= n) return arr.slice();
     const out = [];
@@ -1401,10 +1750,11 @@
     if (!list.length) { grid.innerHTML = '<p class="empty" style="grid-column:1/-1">' + t('hist.empty') + '</p>'; return; }
     grid.innerHTML = list.map(st => {
       const m = marksOf(st);
-      const hidden = st.pub === false && !st.mine;
+      const mine = !!st.mine || !!S.myIds[st.id];
+      const hidden = st.private && !mine;
       return '<button class="arc-card' + (hidden ? ' arc-card--lock' : '') + '" data-arc="' + st.id + '" aria-label="' + t('hist.cardAria', { n: st.n }) + '">' +
         '<span class="arc-card__img"><img src="' + stoneImg(st) + '" alt="" loading="lazy"></span>' +
-        '<span class="arc-card__words">' + (hidden ? t('sheet.hidden') : st.words.join(' · ')) + '</span>' +
+        '<span class="arc-card__words">' + (hidden ? t('sheet.hidden') : wordsText(st.words)) + '</span>' +
         '<span class="arc-card__meta"><span>' + (showFloor ? t('hist.floor', { n: Math.ceil(st.n / 1000) }) : window.I18N.fmtDay(st.ts)) + '</span><span>No. ' + nf(st.n) + '</span></span>' +
         '<span class="arc-card__counts"><span>✿ ' + m.flower + '</span><span>◉ ' + m.coin + '</span><span>◌ ' + m.water + '</span></span>' +
         '</button>';
@@ -1505,6 +1855,7 @@
     $('#sayDone').hidden = false;
     $('#sayDoneMeta').textContent = sayKindLabel(item.kind) + ' · ' + fmtDate(item.ts, true);
     $('#sayMailBtn').setAttribute('href', sayMailto(item));
+    $('#sayDoneSub').textContent = item.saved === false ? t('say.doneSubLocal') : t('say.doneSubServer');
     $('#sayBody').scrollTop = 0;
   }
 
@@ -1578,10 +1929,13 @@
   };
   $('#sayText').addEventListener('input', () => { sayCheck(); saveSayDraft(); });
   $('#sayMail').addEventListener('input', () => { sayMailCheck(); sayCheck(); saveSayDraft(); });
-  $('#sayForm').addEventListener('submit', e => {
+  $('#sayForm').addEventListener('submit', async e => {
     e.preventDefault();
     if (!sayMailCheck()) { $('#sayMail').focus(); return; }
     if (!sayCheck()) { $('#sayText').focus(); return; }
+    const btn = $('#saySubmit');
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
     const item = {
       id: 's' + Date.now(),
       ts: Date.now(),
@@ -1589,6 +1943,19 @@
       text: $('#sayText').value.trim(),
       contact: $('#sayMail').value.trim()
     };
+    const kindMap = { idea: 'idea', bug: 'bug', stone: 'suggestion', cheer: 'cheer' };
+    try {
+      const res = await HSAPI.rpc('send_feedback', {
+        p_kind: kindMap[item.kind] || 'other',
+        p_message: item.text,
+        p_contact_email: item.contact || null,
+        p_lang: window.I18N.lang
+      });
+      item.saved = !!(res && res.ok);
+    } catch (err) {
+      item.saved = false;
+    }
+    btn.removeAttribute('aria-busy');
     say.items.push(item);
     say.last = item;
     say.draft = null;
@@ -1601,7 +1968,7 @@
     $('#sayMailMsg').textContent = '';
     renderSayPast();
     showSayDone(item);
-    toast(t('say.toastDone'));
+    toast(item.saved ? t('say.toastStored') : t('say.toastDone'));
     setTimeout(() => $('#sayMailBtn').focus(), 60);
   });
   $('#sayMailBtn').onclick = () => {
@@ -1615,6 +1982,12 @@
   $('#sayCancel').onclick = closeSay;
   $('#sayCloseDone').onclick = closeSay;
   $('#sayScrim').onclick = closeSay;
+
+  /* the card that greets someone back after a floor closed */
+  $('#floorCardClose') && ($('#floorCardClose').onclick = () => { $('#floorCard').hidden = true; });
+  $('#floorCard') && ($('#floorCard').onclick = (e) => {
+    if (e.target === $('#floorCard')) $('#floorCard').hidden = true;
+  });
 
   /* ================= global events ================= */
   $$('[data-place]').forEach(b => b.onclick = () => { place.hillKey = S.settings.hill; go('place'); });
@@ -1682,7 +2055,6 @@
   }
   function applyLang(code) {
     window.I18N.setLang(code);
-    S.demo = buildDemo();
     rerenderAll();
     updateSoundBtn();
   }
@@ -1706,7 +2078,7 @@
   });
 
   /* ================= boot ================= */
-  function boot() {
+  async function boot() {
     load();
     loadSay();
     window.I18N.setLang(window.I18N.lang);
@@ -1721,8 +2093,8 @@
     // altitude rail + wheel over the stage
     bindAltRail($('#alti'), t => { Alt.setBonus(t - towerAltitude()); });
     bindAltRail($('#altiHist'), t => {
-      const floors = Math.max(1, Math.ceil(total() / 1000));
-      const f = Math.max(1, Math.min(floors, Math.round(1 + t * (floors - 1))));
+      const F = floors();
+      const f = Math.max(1, Math.min(F, Math.round(1 + t * (F - 1))));
       if (f !== view.floor) { view.floor = f; renderHistory(); }
     });
     const stage = $('#stage');
@@ -1741,6 +2113,9 @@
         if (!$('#sheetWrap').hidden) closeSheet();
       }
     });
+
+    await refresh();
+    checkMilestones();
   }
   document.addEventListener('DOMContentLoaded', boot);
 })();

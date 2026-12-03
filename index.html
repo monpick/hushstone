@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
+<div class="net-note" id="netNote" hidden><span data-i18n="net.offline">지금은 서버에 닿지 않아 읽기만 됩니다. 잠시 뒤에 다시 시도해 주세요.</span></div>
 <div class="world" aria-hidden="true">
   <div class="world__img world__img--a" id="worldA"></div>
   <div class="world__img world__img--b" id="worldB"></div>
@@ -113,6 +114,7 @@
         <div class="stage__glow" aria-hidden="true"></div>
         <div class="stage__ground" aria-hidden="true"></div>
         <div class="cairn" id="cairn" role="img" data-i18n-aria="hero.cairnAria" aria-label="네 언덕의 돌이 쌓인 공동 돌탑"></div>
+        <p class="cairn-empty" id="cairnEmpty" hidden><b data-i18n="empty.cairn">첫 번째 돌을 얹어 탑을 시작해 보세요!</b><span data-i18n="empty.cairnSub">이 자리에서 가장 낮은 돌 하나가 시작됩니다</span></p>
         <div class="alti" id="alti" data-i18n-title="hero.altiTitle" title="드래그하거나 스크롤해 탑을 오르내릴 수 있어요">
           <span class="alti__k">ALT</span>
           <span class="alti__rail"><i id="altiFill"></i><b id="altiKnob"></b></span>
@@ -276,7 +278,8 @@
           <button class="btn-primary btn-primary--lg" id="btnPlace" disabled>
             <span data-i18n="place.submit">탑에 얹기</span> <small data-i18n="place.submitSmall">PLACE</small>
           </button>
-          <p class="place__rule" id="placeRule" data-i18n-html="place.rule"><b>테스트 모드</b> · 연속으로 여러 개 놓아 볼 수 있습니다<br>놓은 돌은 지워지지 않습니다 · 정식 서비스에서는 하루 한 개예요</p>
+          <p class="limit-note" id="limitNote" role="status" hidden></p>
+          <p class="place__rule" id="placeRule" data-i18n-html="place.rule"><b>하루 한 개</b> · 네 언덕을 통과해 한 번만 놓을 수 있습니다<br>한국 시간 매일 오전 9시에 새 돌이 열립니다</p>
         </div>
       </aside>
     </div>
@@ -445,7 +448,7 @@
         <div class="sheet__mine" id="mineBox" hidden>
           <div>
             <p data-i18n="sheet.mineLabel">내가 놓은 돌</p>
-            <button class="btn-text" id="togglePub" data-i18n="sheet.togglePub">공개 범위 바꾸기</button>
+            <p class="sheet__mine-note" data-i18n="sheet.pubFixed">공개 범위는 놓을 때 정해집니다</p>
           </div>
           <span class="badge" id="mineBadge" data-i18n="badge.public">전체 공개</span>
         </div>
@@ -546,7 +549,7 @@
         </svg>
         <p class="eyebrow" data-i18n="say.received">RECEIVED</p>
         <h2 class="say__done-title" data-i18n="say.doneTitle">한 마디가 머물렀습니다</h2>
-        <p class="say__done-sub" data-i18n="say.doneSub">고맙습니다. 남긴 말은 이 기기에 보관했습니다.</p>
+        <p class="say__done-sub" id="sayDoneSub" data-i18n="say.doneSub">고맙습니다. 남긴 말은 이 기기에 보관했습니다.</p>
         <p class="say__done-meta" id="sayDoneMeta">개선 아이디어</p>
         <div class="say__done-acts">
           <a class="btn-ghost btn-ghost--gold" id="sayMailBtn" href="#" role="button" data-i18n="say.mailBtn">메일로도 보내기</a>
@@ -565,9 +568,27 @@
 </div>
 
 <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+<div class="floor-toast" id="floorToast" hidden aria-live="polite">
+  <span class="floor-toast__mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  <b id="floorToastTitle">1층이 완성되었습니다</b>
+  <span id="floorToastSub">1,000개의 마음이 한 층이 되었습니다</span>
+</div>
+
+<div class="floor-card" id="floorCard" hidden role="dialog" aria-modal="false">
+  <div class="floor-card__box">
+    <p class="eyebrow" data-i18n="floor.card.eyebrow">WHILE YOU WERE AWAY</p>
+    <h2 id="floorCardTitle">다시 오는 사이, 탑이 자랐습니다</h2>
+    <p class="floor-card__sub" id="floorCardSub"></p>
+    <p class="floor-card__line" id="floorCardLine"></p>
+    <button class="btn-ghost btn-ghost--gold" id="floorCardClose" data-i18n="floor.card.close">보러 가기</button>
+  </div>
+</div>
+
 <input type="file" id="hiddenFile" hidden>
 
 <script src="assets/js/i18n.js"></script>
+<script src="assets/js/api.js"></script>
 <script src="assets/js/data.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
