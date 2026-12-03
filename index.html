@@ -103,7 +103,7 @@
           돌 하나 얹기 <small>PLACE A STONE</small>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
         </button>
-        <p class="hero__hint">세 단어를 남기면 3초 만에 탑 위에 놓입니다 · 하루에 한 개</p>
+        <p class="hero__hint">3초면 탑 위에 놓입니다 · 테스트 모드에서는 계속 쌓을 수 있어요</p>
       </div>
 
       <aside class="found" id="found" aria-live="polite">
@@ -156,13 +156,23 @@
         <div class="about__row"><span>01</span><p>돌을 고르고 세 단어를 남깁니다</p></div>
         <div class="about__row"><span>02</span><p>탑 위에 얹으면 3초의 장면이 지나갑니다</p></div>
         <div class="about__row"><span>03</span><p>남의 돌에는 들꽃·동전·물을 두고 갈 수 있습니다</p></div>
+        <div class="about__say">
+          <p>이곳에 바라는 점이 있다면</p>
+          <button class="btn-text" type="button" data-say>조용히 한 마디 남기기 <span>→</span></button>
+        </div>
       </div>
     </section>
 
     <footer class="foot">
       <span>HUSHSTONE</span>
       <span>가입 없이 · 하루 한 개 · 기록은 이 기기에 남습니다</span>
-      <a href="#/me">내 기록 백업</a>
+      <span class="foot__links">
+        <a href="#/me">내 기록 백업</a>
+        <button class="foot__say" type="button" data-say aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 19.2h3.9L19.4 8.5a2.05 2.05 0 0 0-2.9-2.9L5.8 16.3v2.9z"/><path d="M14.6 7.5l2.9 2.9"/></svg>
+          개선 의견 <i>·</i> 고객의 말
+        </button>
+      </span>
     </footer>
   </section>
 
@@ -243,7 +253,7 @@
           <button class="btn-primary btn-primary--lg" id="btnPlace" disabled>
             탑에 얹기 <small>PLACE</small>
           </button>
-          <p class="place__rule">놓은 돌은 지워지지 않습니다 · 공개 범위는 나중에 바꿀 수 있어요</p>
+          <p class="place__rule"><b>테스트 모드</b> · 연속으로 여러 개 놓아 볼 수 있습니다<br>놓은 돌은 지워지지 않습니다 · 정식 서비스에서는 하루 한 개예요</p>
         </div>
       </aside>
     </div>
@@ -448,6 +458,87 @@
     </div>
   </div>
   <p class="sr-only" aria-live="polite" id="cerLive"></p>
+</div>
+
+<!-- ========== 09 A WORD FOR HUSHSTONE (개선 의견 · 고객의 말) ========== -->
+<div class="say-wrap" id="sayWrap" hidden>
+  <div class="say__scrim" id="sayScrim"></div>
+  <div class="say" id="sayPanel" role="dialog" aria-modal="true" aria-label="Hushstone에 한 마디">
+    <div class="say__grab" aria-hidden="true"></div>
+    <div class="say__bar">
+      <span class="say__crumb">A WORD FOR HUSHSTONE · 고객의 말</span>
+      <button class="icon-btn icon-btn--sheet" id="sayClose" type="button" aria-label="닫기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="say__body" id="sayBody">
+      <form class="say__form" id="sayForm" novalidate>
+        <p class="eyebrow">YOUR WORD</p>
+        <h2 class="say__title" id="sayTitle">Hushstone을 더 좋게 만드는 한 마디</h2>
+        <p class="say__sub">불편했던 점, 있었으면 하는 것, 그냥 한마디. 무엇이든 조용히 남겨 주세요.</p>
+
+        <div class="say__field">
+          <span class="say__label" id="sayKindLabel">어떤 이야기인가요</span>
+          <div class="say__chips" id="sayKinds" role="radiogroup" aria-labelledby="sayKindLabel">
+            <button class="say__chip is-on" type="button" role="radio" aria-checked="true" data-kind="idea">개선 아이디어</button>
+            <button class="say__chip" type="button" role="radio" aria-checked="false" data-kind="bug">불편·오류 제보</button>
+            <button class="say__chip" type="button" role="radio" aria-checked="false" data-kind="stone">새 돌·배경 제안</button>
+            <button class="say__chip" type="button" role="radio" aria-checked="false" data-kind="cheer">응원의 한 마디</button>
+          </div>
+        </div>
+
+        <div class="say__field">
+          <label class="say__label" for="sayText">남길 말 <em>최대 500자</em></label>
+          <div class="say__box">
+            <textarea id="sayText" maxlength="500" rows="5" placeholder="불편했던 점, 있었으면 하는 것, 그냥 한마디."></textarea>
+            <span class="say__count"><b id="sayCount">0</b>/500</span>
+          </div>
+          <p class="say__msg" id="sayMsg" role="status"></p>
+        </div>
+
+        <div class="say__field">
+          <label class="say__label" for="sayMail">답장받을 메일 <em>선택 · 답장이 필요할 때만</em></label>
+          <input class="say__input" id="sayMail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">
+          <p class="say__msg" id="sayMailMsg" role="status"></p>
+        </div>
+
+        <p class="say__note">
+          남긴 말은 이 기기에 보관됩니다. 메일로도 보내면 운영하는 사람에게 바로 닿습니다.
+          주민등록번호·전화번호 같은 개인정보는 적지 마세요.
+        </p>
+
+        <div class="say__actions">
+          <button class="btn-primary" type="submit" id="saySubmit" disabled>남기기 <small>LEAVE IT</small></button>
+          <button class="btn-text" type="button" id="sayCancel">닫기</button>
+        </div>
+      </form>
+
+      <div class="say__done" id="sayDone" hidden>
+        <svg class="say__done-mark" viewBox="0 0 64 64" aria-hidden="true">
+          <ellipse cx="32" cy="49" rx="17" ry="6" fill="#8d8478" opacity=".75"/>
+          <ellipse cx="33" cy="39" rx="13" ry="5" fill="#c9bda8" opacity=".85"/>
+          <ellipse cx="29" cy="30" rx="10" ry="4.2" fill="#e2d8c6" opacity=".9"/>
+          <ellipse cx="32" cy="22" rx="7" ry="3.1" fill="#efe6d4"/>
+        </svg>
+        <p class="eyebrow">RECEIVED</p>
+        <h2 class="say__done-title">한 마디가 머물렀습니다</h2>
+        <p class="say__done-sub">고맙습니다. 남긴 말은 이 기기에 보관했습니다.</p>
+        <p class="say__done-meta" id="sayDoneMeta">개선 아이디어</p>
+        <div class="say__done-acts">
+          <a class="btn-ghost btn-ghost--gold" id="sayMailBtn" href="#" role="button">메일로도 보내기</a>
+          <button class="btn-text" type="button" id="sayCloseDone">닫기</button>
+        </div>
+        <p class="say__done-note">메일로 보내면 운영하는 사람에게 바로 닿습니다. 메일 앱이 열리고, 보내기 전에 내용을 확인할 수 있습니다.</p>
+        <button class="btn-text say__again" type="button" id="sayAgain">한 마디 더 남기기</button>
+      </div>
+
+      <div class="say__past" id="sayPast" hidden>
+        <div class="say__past-head"><span>이 기기에 남긴 말</span><b id="sayPastCount">0</b></div>
+        <ul class="say__list" id="sayList"></ul>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>

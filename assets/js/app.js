@@ -18,7 +18,8 @@
   let place = { stone: 'jade', mode: 'three', pub: true, balance: null, marker: 50, balanceRun: null };
   let current = null;        // stone open in the sheet
   let lastPlaced = null;     // stone just placed (for highlight)
-  let audio = null, soundOn = true;
+  let audio = null, soundOn = true, audioReady = false;
+  let amb = null, ambMode = 'wind';
   let founded = { list: [], i: 0 };
 
   /* ================= state ================= */
@@ -152,6 +153,7 @@
     else if (S.settings.sky === 'snow') w = 'snow';
     else if (S.settings.sky === 'auto' && hillNow() === 'empty') w = 'drizzle';
     Weather.set(w);
+    setAmbient(w === 'rain' || w === 'drizzle' ? 'rain' : hillNow() === 'empty' ? 'waves' : 'wind');
   }
 
   /* ================= weather canvas ================= */
@@ -295,15 +297,96 @@
     });
   }
 
-  /* ================= sound ================= */
+  /* ================= sound =================
+     iOS Safari only opens an AudioContext inside a real gesture, so the first
+     pointer/touch/key creates it, resumes it, and plays one silent sample.
+     Everything after that is free to make sound. */
   function ensureAudio() {
     if (!audio) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
-      audio = new AC();
+      try { audio = new AC({ latencyHint: 'interactive' }); } catch (e) { audio = new AC(); }
     }
-    if (audio.state === 'suspended') audio.resume();
+    if (audio.state === 'suspended') { try { audio.resume(); } catch (e) { /* ignore */ } }
     return audio;
+  }
+  function unlockAudio() {
+    if (audioReady) return;
+    const ac = ensureAudio();
+    if (!ac) return;
+    // one silent sample: the actual unlock on iOS
+    const b = ac.createBuffer(1, 1, ac.sampleRate);
+    const s = ac.createBufferSource();
+    s.buffer = b; s.connect(ac.destination); s.start(0);
+    audioReady = true;
+    if (soundOn) startAmbient();
+  }
+  ['pointerdown', 'touchstart', 'keydown'].forEach(ev =>
+    window.addEventListener(ev, unlockAudio, { passive: true }));
+
+  function noiseBuffer(ac, seconds, brown) {
+    const n = Math.max(1, Math.floor(ac.sampleRate * seconds));
+    const buf = ac.createBuffer(1, n, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < n; i++) {
+      const w = Math.random() * 2 - 1;
+      if (brown) { last = (last + .02 * w) / 1.02; d[i] = last * 3.4; }
+      else d[i] = w;
+    }
+    return buf;
+  }
+
+  /* a very quiet bed of wind, with rain or surf layered when the scene calls for it */
+  function startAmbient() {
+    const ac = ensureAudio();
+    if (!ac || amb || !soundOn) return;
+    const master = ac.createGain();
+    master.gain.value = 0;
+    master.connect(ac.destination);
+
+    const windSrc = ac.createBufferSource();
+    windSrc.buffer = noiseBuffer(ac, 7, true); windSrc.loop = true;
+    const windLp = ac.createBiquadFilter(); windLp.type = 'lowpass'; windLp.frequency.value = 340; windLp.Q.value = .5;
+    const windGain = ac.createGain(); windGain.gain.value = .07;
+    windSrc.connect(windLp).connect(windGain).connect(master);
+
+    const rainSrc = ac.createBufferSource();
+    rainSrc.buffer = noiseBuffer(ac, 6, false); rainSrc.loop = true;
+    const rainHp = ac.createBiquadFilter(); rainHp.type = 'highpass'; rainHp.frequency.value = 1100;
+    const rainLp = ac.createBiquadFilter(); rainLp.type = 'lowpass'; rainLp.frequency.value = 5200;
+    const rainGain = ac.createGain(); rainGain.gain.value = 0;
+    rainSrc.connect(rainHp).connect(rainLp).connect(rainGain).connect(master);
+
+    // slow breath on the wind, gentle drift on the rain
+    const lfo = ac.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = .07;
+    const lfoGain = ac.createGain(); lfoGain.gain.value = .025;
+    lfo.connect(lfoGain).connect(windGain.gain);
+    const lfo2 = ac.createOscillator(); lfo2.type = 'sine'; lfo2.frequency.value = .043;
+    const lfo2Gain = ac.createGain(); lfo2Gain.gain.value = 900;
+    lfo2.connect(lfo2Gain).connect(rainLp.frequency);
+
+    windSrc.start(); rainSrc.start(); lfo.start(); lfo2.start();
+    amb = { master, windGain, rainGain, rainLp };
+    master.gain.setValueAtTime(0, ac.currentTime);
+    master.gain.linearRampToValueAtTime(1, ac.currentTime + 3.4);
+    setAmbient(ambMode);
+  }
+  function setAmbient(mode) {
+    ambMode = mode || 'wind';
+    if (!amb || !audio) return;
+    const t = audio.currentTime;
+    const rainOn = ambMode === 'rain' || ambMode === 'drizzle';
+    amb.rainGain.gain.cancelScheduledValues(t);
+    amb.rainGain.gain.setTargetAtTime(rainOn ? .05 : 0, t, .9);
+    amb.windGain.gain.cancelScheduledValues(t);
+    amb.windGain.gain.setTargetAtTime(ambMode === 'waves' ? .1 : .07, t, 1.3);
+  }
+  function muteAmbient(off) {
+    if (!amb || !audio) return;
+    const t = audio.currentTime;
+    amb.master.gain.cancelScheduledValues(t);
+    amb.master.gain.setTargetAtTime(off ? 0 : 1, t, .3);
   }
   function stoneClack() {
     if (!soundOn) return;
@@ -337,6 +420,48 @@
     tap(t, 1750, .17, .5);
     tap(t + .085, 2600, .1, .22);
     tap(t + .16, 900, .12, .12);
+  }
+
+  /* a light tap when a stone is chosen or read */
+  function stoneTap() {
+    if (!soundOn) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const t = ac.currentTime + .005;
+    const out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination);
+
+    const o = ac.createOscillator(); o.type = 'triangle';
+    o.frequency.setValueAtTime(620, t);
+    o.frequency.exponentialRampToValueAtTime(250, t + .07);
+    const og = ac.createGain();
+    og.gain.setValueAtTime(0, t);
+    og.gain.linearRampToValueAtTime(.2, t + .004);
+    og.gain.exponentialRampToValueAtTime(.0006, t + .15);
+    o.connect(og).connect(out); o.start(t); o.stop(t + .17);
+
+    const n = Math.floor(ac.sampleRate * .05);
+    const buf = ac.createBuffer(1, n, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = .9;
+    const g = ac.createGain(); g.gain.value = .16;
+    src.connect(bp).connect(g).connect(out); src.start(t);
+  }
+
+  /* a soft bell when a flower, coin or drop is left on a stone */
+  function offeringChime() {
+    if (!soundOn) return;
+    const ac = ensureAudio(); if (!ac) return;
+    const t = ac.currentTime + .01;
+    const out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination);
+    [[880, 0, 1], [1320, .02, .55], [1760, .045, .26]].forEach(([f, d0, amp], i) => {
+      const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0, t + d0);
+      g.gain.linearRampToValueAtTime(.15 * amp, t + d0 + .014);
+      g.gain.exponentialRampToValueAtTime(.0004, t + d0 + 1.1 - i * .16);
+      o.connect(g).connect(out); o.start(t + d0); o.stop(t + d0 + 1.25);
+    });
   }
 
   /* ================= cairn rendering ================= */
@@ -605,7 +730,7 @@
         b.dataset.stone = s.key;
         b.title = s.note;
         b.innerHTML = '<img src="assets/stones/' + s.key + '.png" alt=""><b>' + s.name + '</b>';
-        b.onclick = () => { place.stone = s.key; syncStoneGrid(); renderPreview(true); };
+        b.onclick = () => { place.stone = s.key; syncStoneGrid(); renderPreview(true); stoneTap(); };
         grid.appendChild(b);
       });
     }
@@ -639,9 +764,8 @@
     }
   }
   function applyPlaceDefaults() {
-    const already = S.mine.some(m => dayKey(m.ts) === dayKey(Date.now()));
-    const btn = $('#btnPlace');
-    btn.dataset.blocked = already ? '1' : '';
+    // prototype mode: no daily cap, so the tower can be tried again and again
+    $('#btnPlace').dataset.blocked = '';
   }
 
   /* --- words --- */
@@ -790,16 +914,8 @@
   /* --- place --- */
   $('#btnPlace').onclick = () => {
     if (!validatePlace()) return;
-    if (S.mine.some(m => dayKey(m.ts) === dayKey(Date.now()))) {
-      blockedDialog();
-      return;
-    }
     commitStone();
   };
-  async function blockedDialog() {
-    const ok = await confirmBox('오늘은 이미 돌 하나를 놓았습니다. 하루에 한 개까지 놓을 수 있어요.<br><small>데모에서는 연습을 위해 하나 더 놓아 볼 수 있습니다.</small>', '데모로 하나 더 놓기');
-    if (ok) commitStone(true);
-  }
   function commitStone(demoOverride) {
     const words = readWords();
     const now = Date.now();
@@ -915,6 +1031,7 @@
   function openStone(id) {
     const st = all().find(x => x.id === id);
     if (!st) return;
+    stoneTap();
     current = st;
     const h = hillOf(st), sm = STONE_MAP[st.stone];
     const mine = !!st.mine;
@@ -983,6 +1100,7 @@
     $('#cntCoin').textContent = nf(m.coin);
     $('#cntWater').textContent = nf(m.water);
     spawnFx(t);
+    offeringChime();
     updateOfferState();
     toast(t === 'flower' ? '들꽃 한 송이를 꽂았습니다' : t === 'coin' ? '동전 하나를 얹었습니다' : '물을 한 번 뿌렸습니다');
   });
@@ -1337,20 +1455,220 @@
   });
   $$('#arcMode button').forEach(b => b.onclick = () => { view.arcMode = b.dataset.mode; renderHistory(); });
 
+  /* ================= 09 a word for hushstone ================= */
+  const SAY_KEY = 'hushstone.say.v1';
+  const SAY_TO = 'monpick.contact' + '@' + 'gmail.com';
+  const SAY_KINDS = {
+    idea:  { kr: '개선 아이디어' },
+    bug:   { kr: '불편·오류 제보' },
+    stone: { kr: '새 돌·배경 제안' },
+    cheer: { kr: '응원의 한 마디' }
+  };
+  const SAY_MAX = 500;
+  let say = { items: [], draft: null, kind: 'idea', last: null, mailBad: false };
+  let sayDraftTimer = null;
+
+  const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+  function loadSay() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SAY_KEY) || 'null');
+      if (raw && Array.isArray(raw.items)) say.items = raw.items.filter(x => x && x.text);
+      if (raw && raw.draft) say.draft = raw.draft;
+    } catch (e) { /* private mode: stay in memory */ }
+  }
+  function saveSay() {
+    try { localStorage.setItem(SAY_KEY, JSON.stringify({ items: say.items.slice(-40), draft: say.draft })); }
+    catch (e) { /* private mode: stay in memory */ }
+  }
+  function saveSayDraft() {
+    const text = $('#sayText').value;
+    const contact = $('#sayMail').value;
+    clearTimeout(sayDraftTimer);
+    sayDraftTimer = setTimeout(() => {
+      say.draft = (text.trim() || contact.trim()) ? { kind: say.kind, text: text, contact: contact } : null;
+      saveSay();
+    }, 320);
+  }
+  function pickSayKind(k) {
+    if (!SAY_KINDS[k]) k = 'idea';
+    say.kind = k;
+    $$('#sayKinds .say__chip').forEach(b => {
+      const on = b.dataset.kind === k;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+  }
+  function sayCheck() {
+    const raw = $('#sayText').value;
+    const text = raw.trim();
+    $('#sayCount').textContent = raw.length;
+    let msg = '', ok = true;
+    if (!text) { ok = false; }
+    else if (text.length < 2) { ok = false; msg = '두 글자 이상 적어 주세요.'; }
+    else if (/\d{6}[-\s]?[1-4]\d{6}/.test(text)) { ok = false; msg = '주민등록번호로 보이는 숫자는 남길 수 없어요.'; }
+    $('#sayMsg').textContent = msg;
+    if (say.mailBad) ok = false;
+    $('#saySubmit').disabled = !ok;
+    return ok;
+  }
+  function sayMailCheck() {
+    const v = $('#sayMail').value.trim();
+    say.mailBad = !!v && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+    $('#sayMailMsg').textContent = say.mailBad ? '메일 주소를 다시 확인해 주세요.' : '';
+    return !say.mailBad;
+  }
+
+  function renderSayPast() {
+    const box = $('#sayPast'), list = $('#sayList');
+    $('#sayPastCount').textContent = say.items.length;
+    if (!say.items.length) { box.hidden = true; list.innerHTML = ''; return; }
+    box.hidden = false;
+    list.innerHTML = say.items.slice().reverse().map(it => {
+      const d = new Date(it.ts);
+      const when = String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0');
+      const kind = (SAY_KINDS[it.kind] || SAY_KINDS.idea).kr;
+      const first = String(it.text).split('\n')[0];
+      const short = first.length > 30 ? first.slice(0, 30) + '…' : first;
+      return '<li class="say__row"><span class="say__row-k">' + escHtml(kind) + '</span>' +
+        '<span class="say__row-t" title="' + escHtml(it.text) + '">' + escHtml(short) + '</span>' +
+        '<span class="say__row-d">' + when + '</span></li>';
+    }).join('');
+  }
+
+  function showSayForm() {
+    $('#sayForm').hidden = false;
+    $('#sayDone').hidden = true;
+    $('#sayBody').scrollTop = 0;
+  }
+  function showSayDone(item) {
+    $('#sayForm').hidden = true;
+    $('#sayDone').hidden = false;
+    $('#sayDoneMeta').textContent = (SAY_KINDS[item.kind] || SAY_KINDS.idea).kr + ' · ' + fmtDate(item.ts, true);
+    $('#sayMailBtn').setAttribute('href', sayMailto(item));
+    $('#sayBody').scrollTop = 0;
+  }
+
+  function openSay() {
+    loadSay();
+    renderSayPast();
+    showSayForm();
+    const d = say.draft || {};
+    $('#sayText').value = d.text || '';
+    $('#sayMail').value = d.contact || '';
+    pickSayKind(d.kind || say.kind || 'idea');
+    say.mailBad = false;
+    $('#sayMailMsg').textContent = '';
+    sayCheck();
+    $('#sayWrap').hidden = false;
+    document.body.classList.add('lock');
+    window.addEventListener('keydown', onSayKey);
+    setTimeout(() => $('#sayClose').focus(), 40);
+  }
+  function closeSay() {
+    if ($('#sayWrap').hidden) return;
+    clearTimeout(sayDraftTimer);
+    const text = $('#sayText').value, contact = $('#sayMail').value;
+    say.draft = (text.trim() || contact.trim()) ? { kind: say.kind, text: text, contact: contact } : null;
+    saveSay();
+    $('#sayWrap').hidden = true;
+    document.body.classList.remove('lock');
+    window.removeEventListener('keydown', onSayKey);
+  }
+  function onSayKey(e) { if (e.key === 'Escape') closeSay(); }
+
+  function sayMailto(item) {
+    const kind = (SAY_KINDS[item.kind] || SAY_KINDS.idea).kr;
+    const body = [
+      'Hushstone에 남긴 말',
+      '',
+      '종류 : ' + kind,
+      '남긴 때 : ' + fmtDate(item.ts, true),
+      '답장받을 메일 : ' + (item.contact || '적지 않음'),
+      '',
+      '— — — — —',
+      item.text,
+      '— — — — —',
+      '',
+      '보낸 곳 : https://monpick.github.io/hushstone/'
+    ].join('\n');
+    return 'mailto:' + SAY_TO +
+      '?subject=' + encodeURIComponent('[Hushstone] ' + kind) +
+      '&body=' + encodeURIComponent(body);
+  }
+
+  $('#sayKinds').onclick = e => {
+    const b = e.target.closest('.say__chip');
+    if (!b) return;
+    pickSayKind(b.dataset.kind);
+    saveSayDraft();
+  };
+  $('#sayText').addEventListener('input', () => { sayCheck(); saveSayDraft(); });
+  $('#sayMail').addEventListener('input', () => { sayMailCheck(); sayCheck(); saveSayDraft(); });
+  $('#sayForm').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!sayMailCheck()) { $('#sayMail').focus(); return; }
+    if (!sayCheck()) { $('#sayText').focus(); return; }
+    const item = {
+      id: 's' + Date.now(),
+      ts: Date.now(),
+      kind: say.kind,
+      text: $('#sayText').value.trim(),
+      contact: $('#sayMail').value.trim()
+    };
+    say.items.push(item);
+    say.last = item;
+    say.draft = null;
+    clearTimeout(sayDraftTimer);
+    saveSay();
+    $('#sayText').value = '';
+    $('#sayMail').value = '';
+    $('#sayCount').textContent = '0';
+    $('#sayMsg').textContent = '';
+    $('#sayMailMsg').textContent = '';
+    renderSayPast();
+    showSayDone(item);
+    toast('한 마디를 남겼습니다');
+    setTimeout(() => $('#sayMailBtn').focus(), 60);
+  });
+  $('#sayMailBtn').onclick = () => {
+    const it = say.last || say.items[say.items.length - 1];
+    if (!it) return;
+    // the anchor carries the mailto, so the mail app opens on its own
+    toast('메일 앱을 열었습니다. 내용을 확인하고 보내 주세요.', 3200);
+  };
+  $('#sayAgain').onclick = () => { showSayForm(); setTimeout(() => $('#sayText').focus(), 40); };
+  $('#sayClose').onclick = closeSay;
+  $('#sayCancel').onclick = closeSay;
+  $('#sayCloseDone').onclick = closeSay;
+  $('#sayScrim').onclick = closeSay;
+
   /* ================= global events ================= */
   $$('[data-place]').forEach(b => b.onclick = () => { place.hillKey = S.settings.hill; go('place'); });
+  $$('[data-say]').forEach(b => b.onclick = openSay);
   $$('.chip[data-sky]').forEach(c => c.onclick = () => {
     S.settings.sky = c.dataset.sky; save(); applySky();
     if (view.screen === 'hills') return;
   });
   $('#soundBtn').onclick = () => {
-    soundOn = !soundOn;
-    S.settings.sound = soundOn; save();
+    if (!soundOn) {
+      soundOn = true;
+      S.settings.sound = true; save();
+      unlockAudio();
+      muteAmbient(false);
+      startAmbient();
+      stoneTap();
+      toast('소리를 켰습니다');
+    } else {
+      stoneTap();
+      setTimeout(() => muteAmbient(true), 280);
+      soundOn = false;
+      S.settings.sound = false; save();
+      toast('소리를 껐습니다');
+    }
     $('#soundBtn').setAttribute('aria-pressed', String(soundOn));
     $('#soundBtn').setAttribute('aria-label', soundOn ? '소리 끄기' : '소리 켜기');
     document.body.classList.toggle('sound-on', soundOn);
-    if (soundOn) { ensureAudio(); toast('소리를 켰습니다'); }
-    else toast('소리를 껐습니다');
   };
   document.addEventListener('click', e => {
     const st = e.target.closest('.stone[data-id]');
@@ -1360,6 +1678,7 @@
   /* ================= boot ================= */
   function boot() {
     load();
+    loadSay();
     document.body.classList.toggle('sound-on', soundOn);
     $('#soundBtn').setAttribute('aria-pressed', String(soundOn));
     applySky();
