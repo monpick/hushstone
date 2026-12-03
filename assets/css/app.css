@@ -1012,3 +1012,6 @@ body:not(.sound-on) .icon-btn{opacity:.55}
 .btn-text--flag:disabled{opacity:.28;cursor:default}
 .found.is-empty .found__words{word-break:keep-all}
 .found__words{word-break:keep-all}
+.stream.is-calm .stream__label{display:none}
+.stream.is-calm .stream__track{width:100%}
+.stream.is-calm .stream__item{width:100%;justify-content:center;white-space:normal;line-height:1.5;text-align:center}

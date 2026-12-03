@@ -802,12 +802,15 @@
   function renderStream() {
     const track = $('#streamTrack');
     const stones = all().slice(-26).reverse();
+    const streamBox = track.closest('.stream');
     if (!stones.length) {
       track.classList.add('stream__track--calm');
+      if (streamBox) streamBox.classList.add('is-calm');
       track.innerHTML = '<span class="stream__item"><b>' + t('empty.stream') + '</b></span>';
       return;
     }
     track.classList.remove('stream__track--calm');
+    if (streamBox) streamBox.classList.remove('is-calm');
     const item = st => '<span class="stream__item"><b>' + (st.private && !st.mine ? t('sheet.hidden') : wordsText(st.words)) + '</b><span>' + t('city.world') + ' · ' + timeAgo(st.ts) + '</span></span>';
     const html = stones.map(item).join('');
     track.innerHTML = html + html;
@@ -903,13 +906,17 @@
     // park the floating stone right above the top of the preview tower
     const lastStone = el.querySelector('.stone:last-child');
     const scene = el.parentElement;
+    const dz = $('#dropzone');
     if (lastStone && scene) {
       const tr = lastStone.getBoundingClientRect(), sr = scene.getBoundingClientRect();
-      const dz = $('#dropzone');
       if (tr.height && sr.height) {
         dz.style.bottom = Math.max(54, sr.bottom - tr.top + 10) + 'px';
         dz.style.top = 'auto';
       }
+    } else if (dz) {
+      // an empty hill: the first stone would rest at the foot of the cairn
+      dz.style.bottom = '13%';
+      dz.style.top = 'auto';
     }
   }
   function applyPlaceDefaults() {
