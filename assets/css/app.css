@@ -204,11 +204,11 @@ body:not(.sound-on) .icon-btn{opacity:.55}
 .alti{position:absolute;right:5%;top:48%;transform:translateY(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;gap:6px;
   opacity:.42;transition:opacity .3s;cursor:ns-resize;touch-action:none}
 .alti:hover,.alti.is-live{opacity:1}
-.alti__k{font-family:var(--serif-en);font-size:7px;letter-spacing:.22em;color:rgba(242,234,217,.5)}
-.alti__rail{position:relative;width:2px;height:96px;border-radius:2px;background:rgba(242,234,217,.16);display:block}
+.alti__k{order:1;font-family:var(--serif-en);font-size:7px;letter-spacing:.22em;color:rgba(242,234,217,.5)}
+.alti__rail{order:3;position:relative;width:2px;height:96px;border-radius:2px;background:rgba(242,234,217,.16);display:block}
 .alti__rail i{position:absolute;left:0;bottom:0;width:100%;background:linear-gradient(180deg,var(--gold-2),rgba(201,164,100,.2));border-radius:2px;height:40%}
 .alti__rail b{position:absolute;left:50%;bottom:40%;width:9px;height:9px;margin:0 0 -4.5px -4.5px;border-radius:50%;background:var(--gold-2);box-shadow:0 0 10px rgba(230,201,143,.8)}
-.alti__v{font-family:var(--serif-en);font-size:8.5px;letter-spacing:.06em;color:rgba(242,234,217,.62)}
+.alti__v{order:2;font-family:var(--serif-en);font-size:9px;letter-spacing:.06em;color:rgba(242,234,217,.72)}
 
 .cairn{position:absolute;inset:0}
 .stone{position:absolute;left:50%;bottom:0;width:var(--w);height:calc(var(--w) * var(--sy));transform:translateX(-50%) translateX(var(--x)) translateY(var(--lift,0)) rotate(var(--r));transform-origin:50% 88%;padding:0;will-change:transform;transition:transform .35s var(--ease),filter .35s}
@@ -243,7 +243,7 @@ body:not(.sound-on) .icon-btn{opacity:.55}
   font-size:9.5px;letter-spacing:.08em;color:rgba(242,234,217,.62);white-space:nowrap;
   background:rgba(9,14,18,.55);border:1px solid rgba(242,234,217,.08);backdrop-filter:blur(8px)}
 .note i{color:var(--gold)}
-.note--left{left:calc(50% - 290px);top:64%}
+.note--left{left:calc(50% - 350px);top:64%}
 .note--right{left:calc(50% + 165px);top:26%}
 
 /* cairn legend line */
