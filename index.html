@@ -136,8 +136,8 @@
           <span class="found__tag"><i></i><span data-i18n="found.tag">오늘 우연히 마주친 마음</span></span>
           <span class="found__en" data-i18n="found.en">FOUND TODAY</span>
         </div>
-        <p class="found__words" id="foundWords" data-i18n="found.words">아직 여기 있어.</p>
-        <p class="found__meta" id="foundMeta">별의 언덕 · 백옥석 · No. 2,477</p>
+        <p class="found__words" id="foundWords" data-i18n="empty.found">오늘은 아직 아무도 마음을 놓지 않았어요</p>
+        <p class="found__meta" id="foundMeta"></p>
         <div class="found__actions">
           <button class="btn-ghost btn-ghost--gold" id="foundMark" data-i18n="found.mark">징표 남기기</button>
           <button class="btn-text" id="foundNext"><span data-i18n="found.next">다른 마음 보기</span> <span>→</span></button>
@@ -358,8 +358,8 @@
     <header class="page-head page-head--row">
       <div>
         <p class="eyebrow" data-i18n="hist.eyebrow">ONE CAIRN · MAKING HISTORY</p>
-        <h1 id="histTitle">하나의 탑, <b id="floorTotalWord">세</b> 개의 층</h1>
-        <p class="page-head__sub" id="histSub">1,000개마다 새 층이 열립니다. 지금 <b id="floorNow">3</b>층을 쌓는 중입니다.</p>
+        <h1 id="histTitle">하나의 탑</h1>
+        <p class="page-head__sub" id="histSub">1,000개마다 새 층이 열립니다.</p>
       </div>
       <p class="page-head__meta"><span data-i18n="hist.kept">STONES KEPT</span> <b id="histTotal">0</b></p>
     </header>
@@ -367,7 +367,7 @@
     <div class="unified">
       <span class="unified__dots"><i style="--c:#e8eede"></i><i style="--c:#d9a961"></i><i style="--c:#939aa6"></i><i style="--c:#c07a58"></i></span>
       <span data-i18n="hist.unified">네 언덕의 마음이 모여 하나의 탑</span>
-      <em>ONE CAIRN · <b id="unifiedFloor">3F</b></em>
+      <em>ONE CAIRN · <b id="unifiedFloor">—</b></em>
     </div>
 
     <div class="hist-grid">
@@ -394,8 +394,8 @@
       </div>
       <p class="archive__note" id="arcNote" data-i18n="hist.arcNoteFloor">지금 화면은 최신 돌만 그립니다. 아래에서 층을 옮겨 지나간 돌을 꺼내 보세요.</p>
       <div class="slider" id="floorSlider">
-        <div class="slider__top"><span id="sliderFloor">3층</span><span id="sliderRange">2,001 – 2,480</span></div>
-        <input type="range" id="floorRange" min="1" max="3" value="3" step="1" data-i18n-aria="hist.floorAria" aria-label="층 선택">
+        <div class="slider__top"><span id="sliderFloor">—</span><span id="sliderRange">—</span></div>
+        <input type="range" id="floorRange" min="1" max="1" value="1" step="1" data-i18n-aria="hist.floorAria" aria-label="층 선택">
         <div class="slider__ticks" id="sliderTicks"></div>
       </div>
       <div class="arc-grid" id="arcGrid"></div>
@@ -409,7 +409,7 @@
   <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetWords">
     <div class="sheet__grab" aria-hidden="true"></div>
     <div class="sheet__bar">
-      <span class="sheet__crumb" id="sheetCrumb">별의 언덕 · JADE · No. 2,477</span>
+      <span class="sheet__crumb" id="sheetCrumb"></span>
       <div class="sheet__tools">
         <button class="btn-text btn-text--flag" id="reportBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4m0 0h10.5l-1.6 3.6L16.5 11H6"/></svg><span data-i18n="sheet.report">신고</span></button>
         <button class="icon-btn icon-btn--sheet" id="sheetClose" data-i18n-aria="sheet.close" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -422,18 +422,18 @@
           <div class="engrave" id="sheetEngrave" aria-hidden="true"></div>
           <div class="fx" id="fxLayer" aria-hidden="true"></div>
         </div>
-        <p class="sheet__who" id="sheetWho" data-i18n="sheet.someone">누군가의 마음</p>
-        <p class="sheet__placed" id="sheetPlaced">PLACED 2026.12.03 · 06:12</p>
+        <p class="sheet__who" id="sheetWho"></p>
+        <p class="sheet__placed" id="sheetPlaced"></p>
       </div>
       <div class="sheet__right">
         <p class="eyebrow" id="sheetHillEn">JADE · REMEMBRANCE</p>
-        <h2 class="sheet__words" id="sheetWords">조용히, 오래, 함께</h2>
-        <p class="sheet__trans" id="sheetTrans">quietly, for a long while, together</p>
+        <h2 class="sheet__words" id="sheetWords"></h2>
+        <p class="sheet__trans" id="sheetTrans"></p>
         <dl class="sheet__meta">
           <div><dt data-i18n="sheet.hill">언덕</dt><dd id="metaHill">별의 언덕</dd></div>
           <div><dt data-i18n="sheet.stone">재질</dt><dd id="metaStone">백옥석</dd></div>
           <div><dt data-i18n="sheet.when">놓인 때</dt><dd id="metaWhen">2026.12.03 06:12</dd></div>
-          <div><dt data-i18n="sheet.no">번호</dt><dd id="metaNo">No. 2,477</dd></div>
+          <div><dt data-i18n="sheet.no">번호</dt><dd id="metaNo"></dd></div>
         </dl>
         <div class="counts" id="countBox">
           <div><span class="cnt__ico">✿</span><b id="cntFlower">0</b><em data-i18n="cnt.flower">들꽃</em></div>
