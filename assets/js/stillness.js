@@ -395,6 +395,20 @@ window.HSStill = (function () {
     save();
   }
 
+  /* the plaza underneath stays out of reach for keyboards and screen readers */
+  const BACKDROP = ['.topbar', '.skyrow', '#main'];
+  function setBackdropInert(on) {
+    BACKDROP.forEach(sel => {
+      const node = document.querySelector(sel);
+      if (!node) return;
+      try { node.inert = !!on; } catch (e) { /* older browsers */ }
+      try {
+        if (on) node.setAttribute('aria-hidden', 'true');
+        else node.removeAttribute('aria-hidden');
+      } catch (e) { /* ignore */ }
+    });
+  }
+
   /* ---------------- open / close ---------------- */
   function paintScene() {
     const bg = d.getBg();
@@ -412,6 +426,7 @@ window.HSStill = (function () {
     st.open = true;
     el.hidden = false;
     document.body.classList.add('lock', 'still-on');
+    setBackdropInert(true);
     try { d.muteAmbient(true); } catch (e) { /* ignore */ }
     resumeCtx();
     try { build(); setLevels(levels, .3); } catch (e) { mix = null; }
@@ -431,6 +446,7 @@ window.HSStill = (function () {
 
   function close() {
     if (!st.open) return;
+    setBackdropInert(false);
     closeSheet();
     st.open = false;
     clearTimers();
