@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  const { STONES, STONE_MAP, HILLS, HILL_MAP, nf, fmtDate, dayKey, utcDayKey, timeAgo, checkText, makeCode, randHex, recoveryHash,
+  const { STONES, STONE_MAP, HILLS, HILL_MAP, SPECIAL_STONES, isPremiumStone, baseStone, nf, fmtDate, dayKey, utcDayKey, timeAgo, checkText, makeCode, randHex, recoveryHash,
     wordsFromRaw, wordsText, stoneName, stoneTag, stoneNote, hillName, hillTag, hillShort, hillCopy, hillMotto, hillWeather, hillPlace } = HUSH;
   const t = (k, v) => window.I18N.t(k, v);
   const unit = (k, n) => t(n === 1 ? 'unit.' + k : 'unit.' + k + 's');
@@ -77,7 +77,11 @@
       byId: {},
       myIds: {},
       given: (raw && raw.given) || {},
-      settings: Object.assign({ sky: 'auto', hill: 'star', sound: true }, (raw && raw.settings) || {}),
+      settings: Object.assign({
+        sky: 'auto', hill: 'star', sound: true,
+        reminder: { on: false, hour: 21, minute: 0 },
+        adsBanner: true
+      }, (raw && raw.settings) || {}),
       code: (raw && raw.code) || makeCode(),
       created: (raw && raw.created) || Date.now(),
       fp: fp,
@@ -687,6 +691,7 @@
     if (name === 'me') renderMe();
     if (name === 'history') renderHistory();
     if (name === 'place') setWorld(BGKEY_OF_HILL(place.hillKey || S.settings.hill));
+    if (window.HushAds) window.HushAds.setScreen(name);
   }
   window.addEventListener('hashchange', () => showScreen(parseHash()));
 
@@ -878,11 +883,19 @@
     if (!grid.childElementCount) {
       STONES.forEach(s => {
         const b = document.createElement('button');
-        b.className = 'stone-opt';
+        b.className = 'stone-opt' + (s.premium ? ' stone-opt--pro' : '');
         b.dataset.stone = s.key;
         b.title = stoneNote(s.key);
-        b.innerHTML = '<img src="assets/stones/' + s.key + '.png" alt=""><b>' + stoneName(s.key) + '</b>';
-        b.onclick = () => { place.stone = s.key; syncStoneGrid(); renderPreview(true); stoneTap(); };
+        b.innerHTML = '<img src="assets/stones/' + s.key + '.png" alt=""><b>' + stoneName(s.key) + '</b>' +
+          (s.premium ? '<span class="stone-opt__pro">PRO</span>' : '');
+        b.onclick = () => {
+          if (s.premium && !premiumStoneAllowed(s.key)) {
+            toast(t('place.lockedToast'));
+            if (window.HushShop) window.HushShop.open();
+            return;
+          }
+          place.stone = s.key; syncStoneGrid(); renderPreview(true); stoneTap();
+        };
         grid.appendChild(b);
       });
     }
@@ -893,10 +906,24 @@
     applyPlaceDefaults();
     validatePlace();
   }
+  function premiumStoneAllowed(key) {
+    if (!isPremiumStone(key)) return true;
+    return !!(window.HushBilling && window.HushBilling.premiumStoneOpen());
+  }
   function syncStoneGrid() {
-    $$('#stoneGrid .stone-opt').forEach(b => b.classList.toggle('is-on', b.dataset.stone === place.stone));
+    const open = window.HushBilling ? window.HushBilling.snapshot : { stones: false, stoneTrial: false };
+    $$('#stoneGrid .stone-opt').forEach(b => {
+      b.classList.toggle('is-on', b.dataset.stone === place.stone);
+      if (isPremiumStone(b.dataset.stone)) b.classList.toggle('is-locked', !open.stones && !open.stoneTrial);
+    });
     $('#floatStone').src = 'assets/stones/' + place.stone + '.png';
     $('#floatStone').alt = stoneName(place.stone);
+    const note = $('#stoneProNote');
+    if (note) {
+      if (open.stones) { note.textContent = t('shop.stonePackOwned'); note.hidden = false; }
+      else if (open.stoneTrial) { note.textContent = t('place.trialLeft'); note.hidden = false; }
+      else { note.textContent = t('place.stoneLocked'); note.hidden = false; }
+    }
   }
   function renderPreview(onlyImg) {
     const stones = all().slice(-13);
@@ -1038,6 +1065,7 @@
     if (place.sending) return;
     const words = readWords();
     if (!words.length) return;
+    const wantsSpecial = isPremiumStone(place.stone);
     const raw = place.mode === 'line' ? words[0] : words.join(' · ');
     place.sending = true;
     applyPlaceDefaults();
@@ -1045,7 +1073,7 @@
     validatePlace();
     try {
       const hash = await recoveryHash(S.code);
-      const res = await HSAPI.rpc('place_stone', {
+      let res = await HSAPI.rpc('place_stone', {
         p_hill: place.hillKey || S.settings.hill,
         p_stone_type: place.stone,
         p_words: raw,
@@ -1053,6 +1081,21 @@
         p_author_fp: S.fp,
         p_recovery_hash: hash
       });
+      /* a live server built before the collection existed still only
+         knows the eight base stones: place the base one instead of
+         failing the whole heart */
+      let fellBack = false;
+      if (res && res.ok !== true && res.code === 'bad_stone_type' && wantsSpecial) {
+        fellBack = true;
+        res = await HSAPI.rpc('place_stone', {
+          p_hill: place.hillKey || S.settings.hill,
+          p_stone_type: baseStone(place.stone),
+          p_words: raw,
+          p_privacy: place.pub ? 'public' : 'private',
+          p_author_fp: S.fp,
+          p_recovery_hash: hash
+        });
+      }
       if (!res || res.ok !== true) { handlePlaceError(res); return; }
       const st = mapStone(res.stone);
       st.mine = true;
@@ -1068,6 +1111,11 @@
       S.hillCounts[st.hill] = (S.hillCounts[st.hill] || 0) + 1;
       if (!S.firstStone) S.firstStone = st;
       save();
+      if (wantsSpecial && !(window.HushBilling && window.HushBilling.entitled('stones'))) {
+        if (window.HushBilling) window.HushBilling.consumeStoneTrial();
+      }
+      if (fellBack) toast(t('place.fallback'), 4200);
+      if (window.HushNative) window.HushNative.haptic('light');
       lastPlaced = st;
       pendingFloor = Number(res.world.stones_to_next_floor) === 0 ? Math.round(S.world.total / 1000) : null;
       openCeremony(st);
@@ -1144,6 +1192,7 @@
     }, 40));
     cerTimers.push(setTimeout(() => {
       stoneClack();
+      if (window.HushNative) window.HushNative.haptic('light');
       Alt.nudge(.05);
       halo.classList.add('is-live');
       // settle the stone into the tower
@@ -1491,7 +1540,7 @@
     const counts = {};
     mine.forEach(m => { counts[m.stone] = (counts[m.stone] || 0) + 1; });
     const owned = Object.keys(counts).length;
-    $('#collectCount').textContent = owned + '/8';
+    $('#collectCount').textContent = owned + '/' + STONES.length;
     $('#collectGrid').innerHTML = STONES.map(s => {
       const n = counts[s.key] || 0;
       return '<div class="collect__cell' + (n ? '' : ' is-empty') + '" title="' + stoneName(s.key) + '">' +
@@ -2115,6 +2164,7 @@
     rerenderAll();
     updateSoundBtn();
     if (window.HSStill) window.HSStill.relabel();
+    if (window.HushShop) window.HushShop.relabel();
   }
   $$('[data-lang]').forEach(b => b.onclick = () => {
     const code = b.getAttribute('data-lang');
@@ -2159,13 +2209,46 @@
         stones: () => (S ? S.stones : []),
         settings: S.settings,
         save,
-        getBg: () => hillBgOf(HILL_MAP[S.settings.hill] || HILLS[0])
+        getBg: () => hillBgOf(HILL_MAP[S.settings.hill] || HILLS[0]),
+        haptic: kind => { if (window.HushNative) window.HushNative.haptic(kind || 'medium'); },
+        onOpen: () => { if (window.HushAds) window.HushAds.setImmersive(true); },
+        onClose: () => { if (window.HushAds) window.HushAds.setImmersive(false); }
       });
     }
     document.body.classList.toggle('is-standalone', isStandalone());
 
-    /* the offline layer: pages cached, Supabase always live */
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    /* phone shell: status bar, splash, daily reminder, hardware back */
+    if (window.HushNative) {
+      window.HushNative.init(S.settings);
+      if (window.HushNative.isNative) {
+        $('#instBtn') && $('#instBtn').remove();
+        document.querySelectorAll('[data-install]').forEach(el => { el.hidden = true; });
+        document.body.classList.add('is-native');
+      }
+    }
+    if (window.HushShop) {
+      window.HushShop.init({
+        settings: S.settings,
+        save,
+        toast,
+        version: (window.HUSH_APP && window.HUSH_APP.version) || '1.0.0',
+        go
+      });
+    }
+    if (window.HushAds) {
+      window.HushAds.init({ banner: S.settings.adsBanner !== false });
+      window.HushAds.setScreen(view.screen);
+      window.HushAds.bindRewardEvents();
+    }
+    document.addEventListener('hushstone:ent', () => {
+      if (view.screen === 'place') syncStoneGrid();
+    });
+
+    /* the offline layer: pages cached, Supabase always live.
+       Inside the native app the service worker stays off — the
+       bundle is already on the phone, and a stale cache would
+       fight the shell. */
+    if (!(window.HushNative && window.HushNative.isNative) && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => { /* stays a plain site */ });
       });
@@ -2195,6 +2278,17 @@
         if (!$('#sheetWrap').hidden) closeSheet();
       }
     });
+
+    if (window.HushNative && window.HushNative.isNative) {
+      window.HushNative.onBack(() => {
+        if (window.HushShop && window.HushShop.anyOpen) { window.HushShop.closeAll(); return true; }
+        if (window.HSStill && window.HSStill.isOpen) { window.HSStill.close(); return true; }
+        if (!$('#sheetWrap').hidden) { closeSheet(); return true; }
+        if (!$('#sayWrap').hidden) { const b = $('#sayClose'); if (b) b.click(); return true; }
+        if (view.screen !== 'plaza') { go('plaza'); return true; }
+        return false;
+      });
+    }
 
     await refresh();
     checkMilestones();

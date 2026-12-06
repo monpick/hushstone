@@ -53,10 +53,28 @@ Supabase(PostgreSQL)에 저장되고, 화면은 정적 파일(GitHub Pages)로 �
   Android·데스크톱(메뉴 → 앱 설치) 두 단계를 안내합니다.
 - **소리** — 첫 터치에서 iOS Safari 오디오 잠금을 풀고, 하늘·언덕에 따라 바람·빗소리·
   파도가 아주 낮게 깔립니다.
+- **12 돌멍 톤 · 12 컬렉션 (선택)** — 프리미엄 사운드 4종(사찰 풍경·싱잉볼 / 깊은 숲 소나기 /
+  새벽 벽난로 / 심해 물결)과 특별한 돌 4종(자수정 원석 / 별빛 흑요석 / 청자 옥돌 / 금박 백옥석).
+  광장·기록 하단의 얇은 배너와, 상점에서 **직접 누를 때만** 재생되는 보상형 광고로
+  24시간 사운드 체험 또는 오늘 1회 특별한 돌 체험을 얻습니다. **돌멍 모드에는 광고가 없습니다.**
+  웹에서는 상점을 둘러보기만 하고 구매는 앱에서 합니다(로컬 테스트 모드에서만 시뮬레이션).
 - **4개 국어** — 한국어·영어·일본어·중국어(간체)를 완전히 지원합니다. 상단 헤더의
   `KO · EN · JA · 中文`으로 바꾸고(모바일은 지구본 버튼 → 목록), 첫 방문에는
   `navigator.language`에 맞춰 자동 선택되며 선택은 `localStorage`에 남습니다.
   빈 탑 안내·하루 1돌 안내·층 완성 문구까지 네 언어가 모두 있습니다.
+
+## 앱 (안드로이드 · 아이폰)
+
+이 저장소의 웹 앱을 Capacitor 셸에 담은 네이티브 프로젝트가 `deliverables/hushstone-app/`에 있습니다.
+진동·매일 한 돌 알림·상태바/스플래시·AdMob·인앱결제는 앱에서만 켜지고, 웹에서는 조용히 무시됩니다.
+앱 전용 설정(광고 ID·상품 ID)은 `hushstone-app/config/monetization.js` 한 곳에 모여 있습니다.
+스토어 문구와 제출 체크리스트는 `hushstone-app/STORE_LISTING.md`, 빌드는
+`hushstone-app/.github/workflows/build-mobile.yml`을 보세요.
+
+## 개인정보처리방침
+
+`privacy.html` — 한국어·영어·일본어·중국어 4개 국어. 스토어 제출 URL은
+`https://monpick.github.io/hushstone/privacy.html`입니다.
 
 ## 실행
 
@@ -81,10 +99,16 @@ assets/js/api.js      Supabase REST/RPC 클라이언트 (순수 fetch)
 assets/js/data.js     세계 규칙·입력 검사·복구 코드 해시
 assets/js/app.js      상태·라우팅·돌탑 렌더·기념 장면·시트
 assets/js/stillness.js 돌멍 모드 (타이머·자연 소리 믹서·싱잉볼)
+config/monetization.js AdMob ID·상품 ID·가격 표시·보상 규칙 (테스트 ID 기본)
+assets/js/native.js   앱 셸: 햅틱·알림·상태바·뒤로가기 (웹에서는 무동작)
+assets/js/billing.js  StoreKit/Play Billing 브리지 + 기기 보유 상태
+assets/js/admob.js    배너·보상형 광고 (돌멍 모드에서는 요청 없음)
+assets/js/shop.js     컬렉션 상점·설정 시트
+privacy.html          개인정보처리방침 4개 국어
 manifest.webmanifest  PWA 매니페스트 (standalone·다크 테마)
 sw.js                 오프라인 캐시 (문서·스크립트 네트워크 우선)
 assets/icons/*.png    홈 화면 아이콘 192·512·maskable·apple-touch
-assets/stones/*.png   실사 돌 8종 (흰 배경 촬영 → 알파 누끼)
+assets/stones/*.png   실사 돌 8종 + 컬렉션 돌 4종 (알파 누끼)
 assets/bg/*.jpg       실사 배경 4종
 assets/fonts/*.woff2  OFL 폰트 (Marcellus, Cormorant Garamond, Inter)
 assets/og.jpg         공유 미리보기

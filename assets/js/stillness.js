@@ -13,8 +13,9 @@ window.HSStill = (function () {
 
   const $ = (s, r) => (r || document).querySelector(s);
   const RING = 2 * Math.PI * 54;
-  const CH = ['wind', 'rain', 'waves', 'night'];
-  const DEFAULTS = { wind: 45, rain: 0, waves: 30, night: 20 };
+  const CH = ['wind', 'rain', 'waves', 'night', 'temple', 'forestrain', 'hearth', 'deepsea'];
+  const PRO = ['temple', 'forestrain', 'hearth', 'deepsea'];
+  const DEFAULTS = { wind: 45, rain: 0, waves: 30, night: 20, temple: 0, forestrain: 0, hearth: 0, deepsea: 0 };
 
   let d = null;
   let el, ui, progEl, timeEl, subEl, lineEl, clockEl, dursEl, sheetEl, mixBtn, muteBtn, liveEl, dialEl;
@@ -106,6 +107,56 @@ window.HSStill = (function () {
     fireSrc.start();
     chan.night = fireG;
 
+    /* ---- the collection: four rooms only the premium pack opens ---- */
+    /* temple: air around a stone hall, the bowl struck now and then */
+    const airSrc = ac.createBufferSource();
+    airSrc.buffer = noiseBuffer(ac, 8, true); airSrc.loop = true;
+    const airHp = ac.createBiquadFilter(); airHp.type = 'highpass'; airHp.frequency.value = 780;
+    const airLp = ac.createBiquadFilter(); airLp.type = 'lowpass'; airLp.frequency.value = 4200;
+    const airG = ac.createGain(); airG.gain.value = 0;
+    airSrc.connect(airHp).connect(airLp).connect(airG).connect(master);
+    airSrc.start();
+    chan.temple = airG;
+
+    /* forest rain: bright rain held low under the canopy */
+    const fsSrc = ac.createBufferSource();
+    fsSrc.buffer = noiseBuffer(ac, 7, false); fsSrc.loop = true;
+    const fsHp = ac.createBiquadFilter(); fsHp.type = 'highpass'; fsHp.frequency.value = 620;
+    const fsLp = ac.createBiquadFilter(); fsLp.type = 'lowpass'; fsLp.frequency.value = 5200;
+    const fsG = ac.createGain(); fsG.gain.value = 0;
+    fsSrc.connect(fsHp).connect(fsLp).connect(fsG).connect(master);
+    fsSrc.start();
+    chan.forestrain = fsG;
+
+    /* hearth: an ember bed that breathes, crackles are scheduled */
+    const hearthSrc = ac.createBufferSource();
+    hearthSrc.buffer = noiseBuffer(ac, 7, true); hearthSrc.loop = true;
+    const hearthLp = ac.createBiquadFilter(); hearthLp.type = 'lowpass'; hearthLp.frequency.value = 520;
+    const hearthG = ac.createGain(); hearthG.gain.value = 0;
+    hearthSrc.connect(hearthLp).connect(hearthG).connect(master);
+    const ember = ac.createOscillator(); ember.frequency.value = .31;
+    const emberDepth = ac.createGain(); emberDepth.gain.value = 0;
+    ember.connect(emberDepth).connect(hearthG.gain);
+    hearthSrc.start(); ember.start();
+    chan.hearth = hearthG;
+    chan.emberDepth = emberDepth;
+
+    /* deep sea: pressure, a slow swell, one low tone underneath */
+    const seaSrc = ac.createBufferSource();
+    seaSrc.buffer = noiseBuffer(ac, 9, true); seaSrc.loop = true;
+    const seaLp = ac.createBiquadFilter(); seaLp.type = 'lowpass'; seaLp.frequency.value = 240;
+    const seaG = ac.createGain(); seaG.gain.value = 0;
+    seaSrc.connect(seaLp).connect(seaG).connect(master);
+    const swell = ac.createOscillator(); swell.frequency.value = .075;
+    const swellDepth = ac.createGain(); swellDepth.gain.value = 0;
+    swell.connect(swellDepth).connect(seaG.gain);
+    const sub = ac.createOscillator(); sub.type = 'sine'; sub.frequency.value = 55;
+    const subG = ac.createGain(); subG.gain.value = 0;
+    sub.connect(subG).connect(master);
+    seaSrc.start(); swell.start(); sub.start();
+    chan.deepsea = seaG;
+    chan.seaSub = subG;
+
     mix = { ac: ac, master: master, chan: chan };
     setLevels(levels, 0.05);
     startNight();
@@ -123,7 +174,18 @@ window.HSStill = (function () {
       mix.chan.waves.gain.setTargetAtTime(0.14 * curve(levels.waves), t, k);
       mix.chan.night.gain.setTargetAtTime(0.11 * curve(levels.night), t, k);
       mix.chan.tideDepth.gain.setTargetAtTime(0.16 * curve(levels.waves), t, k);
+      const p = premiumOpen() ? 1 : 0;
+      mix.chan.temple.gain.setTargetAtTime(0.10 * curve(levels.temple) * p, t, k);
+      mix.chan.forestrain.gain.setTargetAtTime(0.095 * curve(levels.forestrain) * p, t, k);
+      mix.chan.hearth.gain.setTargetAtTime(0.12 * curve(levels.hearth) * p, t, k);
+      mix.chan.deepsea.gain.setTargetAtTime(0.16 * curve(levels.deepsea) * p, t, k);
+      if (mix.chan.emberDepth) mix.chan.emberDepth.gain.setTargetAtTime(0.035 * curve(levels.hearth) * p, t, k);
+      if (mix.chan.seaSub) mix.chan.seaSub.gain.setTargetAtTime(0.05 * curve(levels.deepsea) * p, t, k);
     } catch (e) { /* a dead context must not stop the screen */ }
+  }
+
+  function premiumOpen() {
+    try { return !!(window.HushBilling && window.HushBilling.premiumSoundOpen()); } catch (e) { return false; }
   }
 
   /* iOS suspends or interrupts the context when the screen locks or another
@@ -151,6 +213,14 @@ window.HSStill = (function () {
           if (lvl > 0.01) {
             if (Math.random() < .10 * lvl) chirp(lvl);
             if (Math.random() < .14 * lvl) crackle(lvl);
+          }
+          if (premiumOpen()) {
+            const tl = levels.temple / 100;
+            if (tl > 0.01 && Math.random() < .010 * tl) chime(tl);
+            const fl = levels.forestrain / 100;
+            if (fl > 0.01 && Math.random() < .16 * fl) droplet(fl);
+            const hl = levels.hearth / 100;
+            if (hl > 0.01 && Math.random() < .22 * hl) crackle(hl * 1.2);
           }
         }
       }
@@ -190,6 +260,37 @@ window.HSStill = (function () {
     src.connect(bp).connect(g).connect(mix.master);
     src.start(ac.currentTime + .01);
     } catch (e) { /* one dropped crackle is nothing */ }
+  }
+
+  /* a small temple chime: two partials, a long tail, rarely */
+  function chime(lvl) {
+    try {
+      const ac = mix.ac, at = ac.currentTime + .02;
+      const f = 1480 + Math.random() * 620;
+      [[f, 1], [f * 2.01, .32], [f * 2.98, .12]].forEach(([hz, amp]) => {
+        const o = ac.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(hz, at);
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0, at);
+        g.gain.linearRampToValueAtTime(.028 * amp * lvl, at + .012);
+        g.gain.exponentialRampToValueAtTime(.0003, at + 4.2);
+        o.connect(g).connect(mix.master); o.start(at); o.stop(at + 4.4);
+      });
+    } catch (e) { /* one dropped chime is nothing */ }
+  }
+
+  /* a drop finding a leaf in the forest rain */
+  function droplet(lvl) {
+    try {
+      const ac = mix.ac, at = ac.currentTime + Math.random() * .1;
+      const o = ac.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(1100 + Math.random() * 1500, at);
+      o.frequency.exponentialRampToValueAtTime(420 + Math.random() * 260, at + .07);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(.016 * lvl, at + .006);
+      g.gain.exponentialRampToValueAtTime(.0002, at + .12);
+      o.connect(g).connect(mix.master); o.start(at); o.stop(at + .14);
+    } catch (e) { /* ignore */ }
   }
 
   /* one singing bowl when the timer closes: a few partials, a long decay */
@@ -296,6 +397,7 @@ window.HSStill = (function () {
     }
     showControls(4500);
     keepAwake();
+    if (d && d.haptic) d.haptic('medium');
   }
 
   function pause() {
@@ -308,6 +410,7 @@ window.HSStill = (function () {
     paintTime(); paintSub();
     showControls(0);
     releaseWake();
+    if (d && d.haptic) d.haptic('medium');
   }
 
   function finish() {
@@ -320,6 +423,7 @@ window.HSStill = (function () {
     el.classList.remove('is-running');
     paintTime(); paintSub();
     bowl();
+    if (d && d.haptic) d.haptic('success');
     if (liveEl) liveEl.textContent = tt('still.liveDone');
     showControls(0);
     releaseWake();
@@ -377,6 +481,7 @@ window.HSStill = (function () {
   /* ---------------- mixer sheet ---------------- */
   function openSheet() {
     if (!st.open) return;
+    paintPro();
     sheetEl.hidden = false;
     mixBtn.setAttribute('aria-expanded', 'true');
     showControls(0);
@@ -428,9 +533,11 @@ window.HSStill = (function () {
     document.body.classList.add('lock', 'still-on');
     setBackdropInert(true);
     try { d.muteAmbient(true); } catch (e) { /* ignore */ }
+    if (d && d.onOpen) { try { d.onOpen(); } catch (e) {} }
     resumeCtx();
     try { build(); setLevels(levels, .3); } catch (e) { mix = null; }
     paintChips();
+    paintPro();
     paintTime(); paintSub();
     el.classList.remove('is-quiet', 'is-done', 'is-running');
     requestAnimationFrame(() => el.classList.add('is-open'));
@@ -465,6 +572,7 @@ window.HSStill = (function () {
       setTimeout(() => { try { m.master.disconnect(); } catch (e) {} }, 1600);
     }
     d.muteAmbient(false);
+    if (d && d.onClose) { try { d.onClose(); } catch (e) {} }
     document.body.classList.remove('lock', 'still-on');
     setTimeout(() => { if (!st.open) el.hidden = true; }, 1100);
   }
@@ -475,6 +583,22 @@ window.HSStill = (function () {
       d.settings.still = { min: st.min, mix: levels, muted: muted };
       d.save();
     } catch (e) { /* ignore */ }
+  }
+
+  /* premium rows stay shut until the pack (or a 24h trial) is open */
+  function paintPro() {
+    const open = premiumOpen();
+    el.querySelectorAll('.mx-pro').forEach(row => {
+      const kind = row.dataset.pro;
+      row.classList.toggle('is-locked', !open);
+      const btn = row.querySelector('.mx-pro__btn');
+      if (btn) btn.hidden = open;
+      const inp = row.querySelector('input[data-ch]');
+      if (inp) { inp.disabled = !open; if (!open) inp.value = '0'; }
+      const v = row.querySelector('.mx__v');
+      if (v && !open) v.textContent = '0';
+    });
+    if (!open) PRO.forEach(k => { levels[k] = 0; });
   }
 
   function load() {
@@ -585,6 +709,7 @@ window.HSStill = (function () {
       d = deps;
       bind();
       load();
+      paintPro();
       progEl.style.strokeDasharray = String(RING);
       progEl.style.strokeDashoffset = String(RING);
       paintTime(); paintSub(); paintChips();
@@ -595,7 +720,19 @@ window.HSStill = (function () {
     relabel() {
       if (!d) return;
       paintSub();
+      paintPro();
       if (muteBtn) muteBtn.textContent = muted ? tt('still.unmute') : tt('still.mute');
+    },
+    debug() {
+      return { open: st.open, running: st.running, mix: !!mix,
+        channels: mix ? Object.keys(mix.chan) : [],
+        premium: premiumOpen(), levels: Object.assign({}, levels) };
+    },
+    /* bought or rewarded while the mixer is open */
+    refreshEntitlements() {
+      if (!el) return;
+      paintPro();
+      try { if (mix) setLevels(levels, .25); } catch (e) {}
     }
   };
 })();

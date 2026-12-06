@@ -91,6 +91,10 @@
     </div>
   </div>
 
+  <button class="icon-btn icon-btn--shop" id="shopBtn" type="button" data-shop data-i18n-aria="shop.enterAria" data-i18n-title="shop.enter" aria-label="Hushstone 컬렉션 열기" title="컬렉션">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 15.4c2.1-1.5 4.2-1.5 6.3 0s4.2 1.5 6.3 0"/><path d="M6.5 10.8c1.7-1.2 3.4-1.2 5.1 0s3.4 1.2 5.1 0"/><path d="M9.1 6.6c1.2-.9 2.4-.9 3.6 0"/><path d="M18.9 17.6l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg>
+  </button>
+
   <button class="icon-btn icon-btn--app" id="instBtn" type="button" data-i18n-aria="pwa.open" data-i18n-title="pwa.open" aria-label="홈 화면에 앱으로 추가" title="홈 화면에 앱으로 추가">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.4 12 4l8 6.4V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M12 11.4v5M9.5 13.9h5"/></svg>
   </button>
@@ -210,6 +214,11 @@
       <span data-i18n="foot.tagline">가입 없이 · 하루 한 개 · 기록은 이 기기에 남습니다</span>
       <span class="foot__links">
         <a href="#/me" data-i18n="foot.backup">내 기록 백업</a>
+        <a href="privacy.html" data-i18n="foot.privacy">개인정보처리방침</a>
+        <button class="foot__say" type="button" data-shop data-i18n-aria="shop.enterAria">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 15.4c2.1-1.5 4.2-1.5 6.3 0s4.2 1.5 6.3 0"/><path d="M6.5 10.8c1.7-1.2 3.4-1.2 5.1 0s3.4 1.2 5.1 0"/><path d="M9.1 6.6c1.2-.9 2.4-.9 3.6 0"/></svg>
+          <span data-i18n="shop.enter">컬렉션 열기</span>
+        </button>
         <button class="foot__say" type="button" data-install aria-haspopup="dialog">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.4 12 4l8 6.4V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M12 11.4v5M9.5 13.9h5"/></svg>
           <span data-i18n="pwa.foot">홈 화면에 앱으로 추가</span>
@@ -257,8 +266,11 @@
 
       <aside class="place__panel">
         <div class="p-block">
-          <div class="p-head"><span>01</span><h2 data-i18n="place.s1">돌 질감</h2><em data-i18n="place.s1en">8 STONES</em></div>
+          <div class="p-head"><span>01</span><h2 data-i18n="place.s1">돌 질감</h2><em>12 STONES</em>
+            <button class="p-shop" type="button" data-shop data-i18n="shop.enter">컬렉션 열기</button>
+          </div>
           <div class="stone-grid" id="stoneGrid"></div>
+          <p class="p-note p-note--pro" id="stoneProNote" hidden></p>
         </div>
 
         <div class="p-block">
@@ -648,6 +660,24 @@
       <label class="mx"><span class="mx__n" data-i18n="mix.rain">빗소리</span><input type="range" min="0" max="100" step="1" value="0" data-ch="rain" aria-label="빗소리"><b class="mx__v">0</b></label>
       <label class="mx"><span class="mx__n" data-i18n="mix.waves">파도</span><input type="range" min="0" max="100" step="1" value="30" data-ch="waves" aria-label="파도"><b class="mx__v">30</b></label>
       <label class="mx"><span class="mx__n" data-i18n="mix.night">밤귀뚜라미 · 모닥불</span><input type="range" min="0" max="100" step="1" value="20" data-ch="night" aria-label="밤귀뚜라미와 모닥불"><b class="mx__v">20</b></label>
+
+      <div class="mx-div" aria-hidden="true"><i></i><span data-i18n="still.premium">프리미엄 사운드</span><i></i></div>
+      <div class="mx-pro" data-pro="temple">
+        <label class="mx"><span class="mx__n" data-i18n="mix.temple">사찰 풍경 · 싱잉볼</span><input type="range" min="0" max="100" step="1" value="0" data-ch="temple" aria-label="사찰 풍경과 싱잉볼"><b class="mx__v">0</b></label>
+        <button class="mx-pro__btn" type="button" data-open-shop><span class="mx-pro__tag">PRO</span><span data-i18n="still.locked">상점에서 열기</span></button>
+      </div>
+      <div class="mx-pro" data-pro="forestrain">
+        <label class="mx"><span class="mx__n" data-i18n="mix.forestrain">깊은 숲 소나기</span><input type="range" min="0" max="100" step="1" value="0" data-ch="forestrain" aria-label="깊은 숲 소나기"><b class="mx__v">0</b></label>
+        <button class="mx-pro__btn" type="button" data-open-shop><span class="mx-pro__tag">PRO</span><span data-i18n="still.locked">상점에서 열기</span></button>
+      </div>
+      <div class="mx-pro" data-pro="hearth">
+        <label class="mx"><span class="mx__n" data-i18n="mix.hearth">새벽 벽난로</span><input type="range" min="0" max="100" step="1" value="0" data-ch="hearth" aria-label="새벽 벽난로"><b class="mx__v">0</b></label>
+        <button class="mx-pro__btn" type="button" data-open-shop><span class="mx-pro__tag">PRO</span><span data-i18n="still.locked">상점에서 열기</span></button>
+      </div>
+      <div class="mx-pro" data-pro="deepsea">
+        <label class="mx"><span class="mx__n" data-i18n="mix.deepsea">심해 물결</span><input type="range" min="0" max="100" step="1" value="0" data-ch="deepsea" aria-label="심해 물결"><b class="mx__v">0</b></label>
+        <button class="mx-pro__btn" type="button" data-open-shop><span class="mx-pro__tag">PRO</span><span data-i18n="still.locked">상점에서 열기</span></button>
+      </div>
       <p class="still__sheetNote" data-i18n="still.mixNote">슬라이더를 움직이면 그 소리가 천천히 깊어집니다. 소리는 화면을 처음 누를 때 열립니다.</p>
     </div>
   </div>
@@ -695,6 +725,89 @@
   </div>
 </div>
 
+<!-- ========== 12 컬렉션 · SHOP ========== -->
+<div class="shop-wrap" id="shopWrap" hidden>
+  <div class="shop__scrim" id="shopScrim"></div>
+  <div class="shop" id="shopPanel" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+    <div class="shop__grab" aria-hidden="true"></div>
+    <div class="shop__bar">
+      <span class="shop__crumb" data-i18n="shop.crumb">HUSHSTONE COLLECTION</span>
+      <div class="shop__tools">
+        <button class="icon-btn icon-btn--sheet" id="shopSettings" type="button" data-i18n-aria="nav.settings" aria-label="설정">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M12 3.6v2.2M12 18.2v2.2M4.4 12h2.2M17.4 12h2.2M6.6 6.6l1.6 1.6M15.8 15.8l1.6 1.6M17.4 6.6l-1.6 1.6M8.2 15.8l-1.6 1.6"/></svg>
+        </button>
+        <button class="icon-btn icon-btn--sheet" id="shopClose" type="button" data-i18n-aria="shop.close" aria-label="닫기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="shop__body" id="shopBody"></div>
+  </div>
+</div>
+
+<!-- ========== 13 설정 · SETTINGS ========== -->
+<div class="shop-wrap" id="setWrap" hidden>
+  <div class="shop__scrim" id="setScrim"></div>
+  <div class="shop shop--narrow" id="setPanel" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <div class="shop__grab" aria-hidden="true"></div>
+    <div class="shop__bar">
+      <span class="shop__crumb" data-i18n="set.crumb">SETTINGS</span>
+      <div class="shop__tools">
+        <button class="icon-btn icon-btn--sheet" id="setClose" type="button" data-i18n-aria="set.close" aria-label="닫기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="shop__body set__body">
+      <h2 class="shop__title" id="setTitle" data-i18n="set.title">설정</h2>
+      <p class="shop__sub" data-i18n="set.sub">알림과 컬렉션, 이 기기에만 남는 것들</p>
+
+      <div class="set-row">
+        <div class="set-row__txt">
+          <p class="set-row__k" data-i18n="set.reminder">매일 한 돌 알림</p>
+          <p class="set-row__s" data-i18n="set.reminderSub">하루 한 번, 조용히 알려 드립니다. 기본 21:00.</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="setReminder" role="switch">
+          <i aria-hidden="true"></i>
+          <span class="sr-only" data-i18n="set.reminder">매일 한 돌 알림</span>
+        </label>
+      </div>
+      <div class="set-time" id="setTimeRow">
+        <label for="setTime" data-i18n="set.time">시간</label>
+        <input type="time" id="setTime" value="21:00" step="300">
+      </div>
+      <p class="set-note" id="setReminderNote" role="status"></p>
+
+      <div class="set-row set-row--sep">
+        <div class="set-row__txt">
+          <p class="set-row__k" data-i18n="set.ads">광장 배너</p>
+          <p class="set-row__s" data-i18n="set.adsSub">광장과 기록 아래에만 조용히 보입니다. 돌멍 모드에는 광고가 없습니다.</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="setAds" role="switch" checked>
+          <i aria-hidden="true"></i>
+          <span class="sr-only" data-i18n="set.ads">광장 배너</span>
+        </label>
+      </div>
+
+      <button class="set-link" type="button" id="setShop">
+        <span>
+          <b data-i18n="set.collection">Hushstone 컬렉션</b>
+          <em data-i18n="set.collectionSub">프리미엄 사운드와 특별한 돌</em>
+        </span>
+        <span class="set-link__arrow" aria-hidden="true">→</span>
+      </button>
+
+      <div class="set-about">
+        <p data-i18n="set.about">Hushstone 앱</p>
+        <p id="setVersion">1.0.0</p>
+      </div>
+      <p class="set-note set-note--soft" data-i18n="set.nativeNote">하루 한 개, 이름 없이. 알림과 결제는 이 기기에서만.</p>
+    </div>
+  </div>
+</div>
+
 <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
 <div class="floor-toast" id="floorToast" hidden aria-live="polite">
@@ -715,10 +828,15 @@
 
 <input type="file" id="hiddenFile" hidden>
 
+<script src="config/monetization.js"></script>
 <script src="assets/js/i18n.js"></script>
 <script src="assets/js/api.js"></script>
 <script src="assets/js/data.js"></script>
+<script src="assets/js/native.js"></script>
+<script src="assets/js/billing.js"></script>
+<script src="assets/js/admob.js"></script>
 <script src="assets/js/stillness.js"></script>
+<script src="assets/js/shop.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>

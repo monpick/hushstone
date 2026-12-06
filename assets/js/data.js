@@ -21,8 +21,23 @@ window.HUSH = (function () {
     { key: 'slate', en: 'SLATE' },
     { key: 'sandstone', en: 'SANDSTONE' }
   ];
+  /* the collection stones: sold in the shop, each one carries the
+     base material the server already knows (used only if the live
+     database has not been widened yet) */
+  const SPECIAL_STONES = [
+    { key: 'geode', en: 'AMETHYST GEODE', base: 'amethyst', premium: true },
+    { key: 'obsidian', en: 'STAR OBSIDIAN', base: 'basalt', premium: true },
+    { key: 'celadon', en: 'CELADON JADE', base: 'jade', premium: true },
+    { key: 'gilded', en: 'GILDED JADE', base: 'jade', premium: true }
+  ];
+  STONES.forEach(s => { s.base = s.key; s.premium = false; });
+  SPECIAL_STONES.forEach(s => STONES.push(s));
   const STONE_MAP = {};
   STONES.forEach(s => STONE_MAP[s.key] = s);
+  const isPremiumStone = k => !!(STONE_MAP[k] && STONE_MAP[k].premium);
+  const baseStone = k => (STONE_MAP[k] ? (STONE_MAP[k].base || k) : k);
+  const freeStones = () => STONES.filter(s => !s.premium);
+  const specialStones = () => STONES.filter(s => s.premium);
 
   const HILLS = [
     { key: 'star', color: '#aec4ec', bg: 'mountain', stones: ['jade', 'slate', 'basalt'] },
@@ -141,7 +156,7 @@ window.HUSH = (function () {
   }
 
   return {
-    STONES, STONE_MAP, HILLS, HILL_MAP,
+    STONES, STONE_MAP, HILLS, HILL_MAP, SPECIAL_STONES, isPremiumStone, baseStone, freeStones, specialStones,
     stoneName, stoneTag, stoneNote, hillName, hillTag, hillShort, hillCopy, hillMotto, hillWeather, hillPlace,
     wordsFromRaw, wordsText, wordsEntity,
     nf, fmtDate, dayKey, utcDayKey, timeAgo, checkText, makeCode, randHex, sha256Hex, recoveryHash

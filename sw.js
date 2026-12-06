@@ -14,17 +14,23 @@
    ones, and skipWaiting + clients.claim put the new worker in
    charge at once.
    ============================================================ */
-const CACHE = 'hushstone-v3-2026-12-06';
+const CACHE = 'hushstone-v4-2026-12-06';
 const CORE = [
   './',
   'index.html',
   'manifest.webmanifest',
   'assets/css/app.css',
+  'config/monetization.js',
   'assets/js/i18n.js',
   'assets/js/api.js',
   'assets/js/data.js',
+  'assets/js/native.js',
+  'assets/js/billing.js',
+  'assets/js/admob.js',
   'assets/js/stillness.js',
+  'assets/js/shop.js',
   'assets/js/app.js',
+  'privacy.html',
   'assets/favicon.svg',
   'assets/icons/icon-192.png',
   'assets/icons/icon-512.png',
@@ -42,6 +48,10 @@ const CORE = [
   'assets/stones/pebble.png',
   'assets/stones/basalt.png',
   'assets/stones/jade.png',
+  'assets/stones/geode.png',
+  'assets/stones/obsidian.png',
+  'assets/stones/celadon.png',
+  'assets/stones/gilded.png',
   'assets/stones/moss.png',
   'assets/stones/amethyst.png',
   'assets/stones/chert.png',
