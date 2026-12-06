@@ -17,6 +17,13 @@
 <meta name="twitter:description" content="돌 하나를 얹으면, 마음 하나가 머뭅니다. 이름 없이 세 단어를 남겨 보세요.">
 <link rel="canonical" href="https://monpick.github.io/hushstone/">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hushstone">
+<meta name="application-name" content="Hushstone">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
@@ -84,6 +91,10 @@
     </div>
   </div>
 
+  <button class="icon-btn icon-btn--app" id="instBtn" type="button" data-i18n-aria="pwa.open" data-i18n-title="pwa.open" aria-label="홈 화면에 앱으로 추가" title="홈 화면에 앱으로 추가">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.4 12 4l8 6.4V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M12 11.4v5M9.5 13.9h5"/></svg>
+  </button>
+
   <button class="icon-btn" id="soundBtn" data-i18n-aria="sound.on" aria-label="소리 켜기" aria-pressed="false" data-i18n-title="sound.title" title="소리">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.6L12 18V6L7.6 9.5H4z"/><path class="wave" d="M15.5 8.6a4.6 4.6 0 0 1 0 6.8M18 6.2a8 8 0 0 1 0 11.6"/></svg>
   </button>
@@ -130,6 +141,11 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
         </button>
         <p class="hero__hint" data-i18n="hero.hint">3초면 탑 위에 놓입니다 · 테스트 모드에서는 계속 쌓을 수 있어요</p>
+        <button class="still-enter" id="stillEnter" type="button" data-i18n-aria="still.enterAria" aria-label="돌멍 모드 열기">
+          <i aria-hidden="true"></i>
+          <b data-i18n="still.enter">돌멍</b>
+          <em data-i18n="still.enterEn">STILLNESS</em>
+        </button>
       </div>
 
       <aside class="found" id="found" aria-live="polite">
@@ -194,6 +210,10 @@
       <span data-i18n="foot.tagline">가입 없이 · 하루 한 개 · 기록은 이 기기에 남습니다</span>
       <span class="foot__links">
         <a href="#/me" data-i18n="foot.backup">내 기록 백업</a>
+        <button class="foot__say" type="button" data-install aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.4 12 4l8 6.4V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M12 11.4v5M9.5 13.9h5"/></svg>
+          <span data-i18n="pwa.foot">홈 화면에 앱으로 추가</span>
+        </button>
         <button class="foot__say" type="button" data-say aria-haspopup="dialog">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 19.2h3.9L19.4 8.5a2.05 2.05 0 0 0-2.9-2.9L5.8 16.3v2.9z"/><path d="M14.6 7.5l2.9 2.9"/></svg>
           <span data-i18n="foot.say">개선 의견 · 고객의 말</span>
@@ -568,6 +588,113 @@
   </div>
 </div>
 
+<!-- ========== 10 돌멍 모드 · STILLNESS ========== -->
+<div class="still" id="still" hidden aria-hidden="true" data-i18n-aria="still.paneAria" aria-label="돌멍 모드">
+  <div class="still__bg" id="stillBg" aria-hidden="true"></div>
+  <div class="still__veil" aria-hidden="true"></div>
+  <div class="still__breath" aria-hidden="true"></div>
+  <div class="cairn still__cairn" id="stillCairn" aria-hidden="true"></div>
+  <span class="still__clock" id="stillClock" aria-hidden="true">5:00</span>
+
+  <div class="still__ui" id="stillUi">
+    <div class="still__top">
+      <div class="still__mark"><i aria-hidden="true"></i><span>STILLNESS</span><em data-i18n="still.name">돌멍</em></div>
+      <div class="still__topActs">
+        <button class="still__act" id="stillExit" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          <span data-i18n="still.exit">나가기</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="still__mid">
+      <button class="still__dial" id="stillDial" type="button" data-i18n-aria="still.dialAria" aria-label="돌멍 타이머 시작">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="still__track" cx="60" cy="60" r="54"></circle>
+          <circle class="still__prog" id="stillProg" cx="60" cy="60" r="54" stroke-dasharray="339.29" stroke-dashoffset="339.29"></circle>
+        </svg>
+        <span class="still__time" id="stillTime">5:00</span>
+        <span class="still__sub" id="stillSub" data-i18n="still.start">시작</span>
+      </button>
+
+      <div class="still__durs" id="stillDurs" role="group" data-i18n-aria="still.dursAria" aria-label="돌멍 시간">
+        <button type="button" data-min="5" class="is-on">5<span>MIN</span></button>
+        <button type="button" data-min="10">10<span>MIN</span></button>
+        <button type="button" data-min="20">20<span>MIN</span></button>
+        <button type="button" data-min="0"><span data-i18n="still.free">자유</span></button>
+      </div>
+
+      <p class="still__line" id="stillLine" data-i18n="still.line">숨을 고르면, 빛도 천천히 옮겨 갑니다</p>
+    </div>
+
+    <div class="still__foot">
+      <button class="still__mixBtn" id="stillMixBtn" type="button" aria-expanded="false" aria-controls="stillSheet">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8c1.6-2 3.2-2 4.8 0s3.2 2 4.8 0 3.2-2 4.8 0"/><path d="M4 14c1.6-2 3.2-2 4.8 0s3.2 2 4.8 0 3.2-2 4.8 0"/></svg>
+        <span data-i18n="still.mixer">자연 소리</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="still__sheet" id="stillSheet" hidden>
+    <div class="still__sheetBox" role="dialog" aria-modal="false" data-i18n-aria="still.mixer" aria-label="자연 소리">
+      <div class="still__sheetHead">
+        <span data-i18n="still.mixer">자연 소리</span>
+        <span class="still__sheetTools">
+          <button type="button" id="stillMute" data-i18n="still.mute">모두 끄기</button>
+          <button type="button" id="stillSheetClose" data-i18n="still.close">닫기</button>
+        </span>
+      </div>
+      <label class="mx"><span class="mx__n" data-i18n="mix.wind">바람</span><input type="range" min="0" max="100" step="1" value="45" data-ch="wind" aria-label="바람"><b class="mx__v">45</b></label>
+      <label class="mx"><span class="mx__n" data-i18n="mix.rain">빗소리</span><input type="range" min="0" max="100" step="1" value="0" data-ch="rain" aria-label="빗소리"><b class="mx__v">0</b></label>
+      <label class="mx"><span class="mx__n" data-i18n="mix.waves">파도</span><input type="range" min="0" max="100" step="1" value="30" data-ch="waves" aria-label="파도"><b class="mx__v">30</b></label>
+      <label class="mx"><span class="mx__n" data-i18n="mix.night">밤귀뚜라미 · 모닥불</span><input type="range" min="0" max="100" step="1" value="20" data-ch="night" aria-label="밤귀뚜라미와 모닥불"><b class="mx__v">20</b></label>
+      <p class="still__sheetNote" data-i18n="still.mixNote">슬라이더를 움직이면 그 소리가 천천히 깊어집니다. 소리는 화면을 처음 누를 때 열립니다.</p>
+    </div>
+  </div>
+  <p class="sr-only" aria-live="polite" id="stillLive"></p>
+</div>
+
+<!-- ========== 11 홈 화면에 앱으로 추가 ========== -->
+<div class="inst-wrap" id="instWrap" hidden>
+  <div class="inst__scrim" id="instScrim"></div>
+  <div class="inst" id="instPanel" role="dialog" aria-modal="true" aria-labelledby="instTitle">
+    <div class="inst__grab" aria-hidden="true"></div>
+    <div class="inst__bar">
+      <span class="inst__crumb" data-i18n="pwa.crumb">HUSHSTONE AS AN APP</span>
+      <button class="icon-btn icon-btn--sheet" id="instClose" type="button" data-i18n-aria="sheet.close" aria-label="닫기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="inst__body">
+      <p class="eyebrow">HOME SCREEN</p>
+      <h2 class="inst__title" id="instTitle" data-i18n="pwa.title">홈 화면에 앱으로 추가</h2>
+      <p class="inst__sub" data-i18n="pwa.sub">주소창도, 브라우저 탭도 없이. 돌멍 모드가 앱처럼 열립니다.</p>
+
+      <ol class="inst__steps" id="instStepsIos">
+        <li><span>01</span><div><b data-i18n="pwa.s1">Safari 아래쪽의 공유 버튼을 누릅니다</b><p data-i18n="pwa.s1note">네모에서 위로 화살표가 나온 버튼이에요. 아이패드는 화면 위쪽에 있습니다.</p></div></li>
+        <li><span>02</span><div><b data-i18n="pwa.s2">목록에서 ‘홈 화면에 추가’를 고르고 ‘추가’를 누릅니다</b><p data-i18n="pwa.s2note">그다음부터는 홈 화면의 Hushstone 아이콘으로 바로 열립니다.</p></div></li>
+      </ol>
+
+      <ol class="inst__steps" id="instStepsOther" hidden>
+        <li><span>01</span><div><b data-i18n="pwa.o1">브라우저 오른쪽 위의 메뉴(⋮ 또는 ···)를 엽니다</b><p data-i18n="pwa.o1note">주소창 오른쪽에 설치 아이콘이 보이면 그것을 눌러도 됩니다.</p></div></li>
+        <li><span>02</span><div><b data-i18n="pwa.o2">‘앱 설치’ 또는 ‘홈 화면에 추가’를 고릅니다</b><p data-i18n="pwa.o2note">한 번 설치하면 주소창 없이 전체 화면으로 열립니다.</p></div></li>
+      </ol>
+
+      <div class="inst__done" id="instInstalled" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7.5"/></svg>
+        <span data-i18n="pwa.installed">이미 앱으로 열려 있어요. 홈 화면의 아이콘으로 언제든 다시 열 수 있습니다.</span>
+      </div>
+
+      <p class="inst__note" data-i18n="pwa.note">앱으로 열면 정적 파일이 기기에 저장되어, 비행기 모드에서도 돌탑과 돌멍 모드가 열립니다. 돌을 놓는 일만 서버로 갑니다.</p>
+
+      <div class="inst__acts">
+        <button class="btn-primary" id="instNative" type="button" hidden><span data-i18n="pwa.native">앱 설치</span> <small>INSTALL</small></button>
+        <button class="btn-text" id="instOk" type="button" data-i18n="pwa.got">알겠어요</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
 <div class="floor-toast" id="floorToast" hidden aria-live="polite">
@@ -591,6 +718,7 @@
 <script src="assets/js/i18n.js"></script>
 <script src="assets/js/api.js"></script>
 <script src="assets/js/data.js"></script>
+<script src="assets/js/stillness.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>

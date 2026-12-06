@@ -38,6 +38,19 @@ Supabase(PostgreSQL)에 저장되고, 화면은 정적 파일(GitHub Pages)로 �
 - **09 고객의 말** — 광장 푸터의 `개선 의견 · 고객의 말`과 소개 문단 옆의 조용한
   링크로 열립니다. 남긴 말은 `send_feedback` RPC로 서버에 저장되고, `메일로도
   보내기`로 운영 메일(monpick.contact@gmail.com)에 보낼 수 있습니다.
+- **10 돌멍 모드 (Stillness)** — 광장의 `돌멍 · STILLNESS` 버튼으로 들어가는 몰입 화면.
+  광장 UI·배지·내비게이션이 부드럽게 사라지고 실사 배경 + 돌탑 + 숨쉬는 빛만 남습니다.
+  화면을 누르면 조작이 다시 나타나고, 5·10·20분과 자유(무제한) 타이머가 진행 링으로
+  남은 시간을 보여 줍니다. 시간이 다하면 싱잉볼이 한 번 울리고, 바람·빗소리·파도·
+  밤귀뚜라미·모닥불 네 겹의 자연 소리를 Web Audio로 합성해 슬라이더로 각각 조절합니다
+  (값은 기기에 저장되고, iOS는 첫 터치에서 오디오 잠금을 해제하며 잠금·화면 전환 뒤에도
+  다시 깨웁니다). 타이머가 도는 동안에는 화면 잠금을 요청하고, 나가면 광장의 소리가
+  돌아옵니다.
+- **11 홈 화면 앱 (PWA)** — `manifest.webmanifest`(standalone·다크 테마·192/512/maskable
+  아이콘)와 `sw.js`(문서·JS·CSS는 네트워크 우선, 이미지·폰트는 캐시 우선,
+  Supabase는 네트워크 우선)로 홈 화면에 설치해 주소창 없이 열립니다. 상단 집 아이콘과
+  푸터의 `홈 화면에 앱으로 추가`가 iOS Safari(공유 → 홈 화면에 추가)와
+  Android·데스크톱(메뉴 → 앱 설치) 두 단계를 안내합니다.
 - **소리** — 첫 터치에서 iOS Safari 오디오 잠금을 풀고, 하늘·언덕에 따라 바람·빗소리·
   파도가 아주 낮게 깔립니다.
 - **4개 국어** — 한국어·영어·일본어·중국어(간체)를 완전히 지원합니다. 상단 헤더의
@@ -56,6 +69,7 @@ python3 -m http.server 8000
 
 배포는 GitHub Pages(`main`·`gh-pages`)에 그대로 올리면 됩니다.
 `crypto.subtle`(복구 코드 해시)은 HTTPS 또는 localhost에서만 동작합니다.
+서비스 워커와 홈 화면 설치는 HTTPS(또는 localhost)에서만 켜집니다.
 
 ## 구조
 
@@ -66,6 +80,10 @@ assets/js/i18n.js     4개 국어 사전(KO·EN·JA·ZH)과 적용기
 assets/js/api.js      Supabase REST/RPC 클라이언트 (순수 fetch)
 assets/js/data.js     세계 규칙·입력 검사·복구 코드 해시
 assets/js/app.js      상태·라우팅·돌탑 렌더·기념 장면·시트
+assets/js/stillness.js 돌멍 모드 (타이머·자연 소리 믹서·싱잉볼)
+manifest.webmanifest  PWA 매니페스트 (standalone·다크 테마)
+sw.js                 오프라인 캐시 (문서·스크립트 네트워크 우선)
+assets/icons/*.png    홈 화면 아이콘 192·512·maskable·apple-touch
 assets/stones/*.png   실사 돌 8종 (흰 배경 촬영 → 알파 누끼)
 assets/bg/*.jpg       실사 배경 4종
 assets/fonts/*.woff2  OFL 폰트 (Marcellus, Cormorant Garamond, Inter)

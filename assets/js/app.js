@@ -2026,6 +2026,56 @@
     if (st) { openStone(st.dataset.id); }
   });
 
+  /* ================= PWA · 홈 화면에 앱으로 추가 ================= */
+  let installPrompt = null;
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true;
+  }
+  function isIos() {
+    const ua = navigator.userAgent || '';
+    if (/iPad|iPhone|iPod/.test(ua)) return true;
+    return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  }
+  function openInstall() {
+    const w = $('#instWrap');
+    if (!w) return;
+    const ios = isIos();
+    $('#instStepsIos').hidden = !ios;
+    $('#instStepsOther').hidden = ios;
+    $('#instInstalled').hidden = !isStandalone();
+    $('#instNative').hidden = !installPrompt || isStandalone();
+    w.hidden = false;
+    document.body.classList.add('lock');
+    setTimeout(() => $('#instClose').focus(), 40);
+  }
+  function closeInstall() {
+    const w = $('#instWrap');
+    if (!w || w.hidden) return;
+    w.hidden = true;
+    document.body.classList.remove('lock');
+  }
+  $$('[data-install], #instBtn').forEach(b => b.onclick = openInstall);
+  $('#instClose') && ($('#instClose').onclick = closeInstall);
+  $('#instScrim') && ($('#instScrim').onclick = closeInstall);
+  $('#instOk') && ($('#instOk').onclick = closeInstall);
+  $('#instNative') && ($('#instNative').onclick = async () => {
+    if (!installPrompt) return;
+    const p = installPrompt;
+    try { await p.prompt(); await p.userChoice; } catch (e) { /* dismissed */ }
+    installPrompt = null;
+    $('#instNative').hidden = true;
+  });
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    installPrompt = e;
+    if (!$('#instWrap').hidden) $('#instNative').hidden = false;
+  });
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    toast(t('pwa.installedNow'));
+  });
+
   /* ================= language ================= */
   function updateSoundBtn() {
     const b = $('#soundBtn');
@@ -2064,6 +2114,7 @@
     window.I18N.setLang(code);
     rerenderAll();
     updateSoundBtn();
+    if (window.HSStill) window.HSStill.relabel();
   }
   $$('[data-lang]').forEach(b => b.onclick = () => {
     const code = b.getAttribute('data-lang');
@@ -2097,6 +2148,29 @@
     showScreen(screen);
     bindBalance();
 
+    /* 돌멍 모드: the still screen borrows this file's audio unlock and cairn */
+    if (window.HSStill) {
+      window.HSStill.init({
+        t,
+        ensureAudio,
+        soundOn: () => soundOn,
+        muteAmbient,
+        paintCairn,
+        stones: () => (S ? S.stones : []),
+        settings: S.settings,
+        save,
+        getBg: () => hillBgOf(HILL_MAP[S.settings.hill] || HILLS[0])
+      });
+    }
+    document.body.classList.toggle('is-standalone', isStandalone());
+
+    /* the offline layer: pages cached, Supabase always live */
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => { /* stays a plain site */ });
+      });
+    }
+
     // altitude rail + wheel over the stage
     bindAltRail($('#alti'), t => { Alt.setBonus(t - towerAltitude()); });
     bindAltRail($('#altiHist'), t => {
@@ -2117,6 +2191,7 @@
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         closeLangMenu();
+        if (!$('#instWrap').hidden) closeInstall();
         if (!$('#sheetWrap').hidden) closeSheet();
       }
     });
